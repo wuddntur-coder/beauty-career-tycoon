@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#ffffff">
 <title>뷰티 커리어 타이쿤</title>
-<meta name="claude:search" content="뷰티 매장 파트타이머로 시작해 회장까지 오르는 모바일 커리어 시뮬레이션 게임. 매달 행동을 골라 성과와 능력치를 쌓고 승진하며, 다른 뷰티 유통사로 이직할 수도 있다. 크림 톤 카드형 화면에 하단 탭이 있는 세로형 모바일 UI. 직장 생활 타이쿤, 경영 시뮬레이션 게임.">
+<meta name="claude:search" content="뷰티 매장 파트타이머로 시작해 회장까지 오르는 모바일 커리어 시뮬레이션 게임. 매달 행동을 골라 성과와 능력치를 쌓고 승진하며, 다른 뷰티 유통사로 이직할 수도 있다. 본사 MD가 되면 브랜드 입점 심사, 재계약 협상, 매대 배치, 마케팅 방향을 정한다. 크림 톤 카드형 화면에 하단 탭이 있는 세로형 모바일 UI. 직장 생활 타이쿤, 경영 시뮬레이션 게임.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
 <style>
 :root{
@@ -100,7 +100,7 @@ main{flex:1;padding:15px 15px calc(104px + var(--safe-b));display:flex;flex-dire
 .hist small{color:var(--sub);margin-right:6px;font-size:10px}
 
 /* ---------- nav ---------- */
-nav{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:480px;z-index:6;background:rgba(255,253,249,.96);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-top:1px solid rgba(120,99,76,.14);display:grid;grid-template-columns:repeat(4,1fr);padding:6px 8px calc(7px + var(--safe-b));box-shadow:0 -8px 24px rgba(47,37,26,.045)}
+nav{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:480px;z-index:6;background:rgba(255,253,249,.96);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-top:1px solid rgba(120,99,76,.14);display:grid;grid-template-columns:repeat(5,1fr);padding:6px 8px calc(7px + var(--safe-b));box-shadow:0 -8px 24px rgba(47,37,26,.045)}
 nav button{min-height:53px;padding:5px 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:10px;color:#8f867d;border-radius:15px;transition:background .15s,color .15s}
 nav button .ni{font-size:21px;line-height:1.1}
 nav button.on{color:var(--accent);font-weight:800;background:var(--accent-soft)}
@@ -126,6 +126,18 @@ nav button.on{color:var(--accent);font-weight:800;background:var(--accent-soft)}
 @keyframes fall{to{transform:translateY(105dvh) rotate(720deg)}}
 @media(max-width:360px){#start{padding-left:18px;padding-right:18px}main{padding-left:12px;padding-right:12px}.act{padding:12px;min-height:120px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+.bcard{display:flex;flex-direction:column;gap:8px;text-align:left;width:100%}
+.bcard .btop{display:flex;align-items:center;gap:8px}
+.bcard .bnm{font-weight:800;font-size:16px}
+.bcard .bsales{margin-left:auto;text-align:right;font-weight:800;font-size:16px}
+.bcard .bsales small{display:block;font-size:11px;font-weight:600}
+.up{color:var(--good)} .down{color:var(--bad)}
+.mini{height:6px;background:#eee8df;border-radius:99px;overflow:hidden}
+.mini i{display:block;height:100%;border-radius:99px}
+.memo{font-size:12.5px;color:var(--sub);line-height:1.6;background:#f6f1ea;border-radius:12px;padding:10px 12px;margin:10px 0 0}
+details.card summary{font-weight:800;font-size:15px;cursor:pointer;list-style:none}
+details.card ul{padding-left:18px;margin:10px 0 0;font-size:13px;line-height:1.65;color:#4a4540}
+.sbtns .btn small{display:block;font-size:12px;font-weight:500;opacity:.75;margin-top:2px}
 </style>
 </head>
 <body>
@@ -167,6 +179,7 @@ nav button.on{color:var(--accent);font-weight:800;background:var(--accent-soft)}
       <button data-tab="work" class="on"><span class="ni">💼</span>근무</button>
       <button data-tab="grow"><span class="ni">🌱</span>자기계발</button>
       <button data-tab="move"><span class="ni">🚪</span>이직</button>
+      <button data-tab="brand"><span class="ni">🏷️</span>브랜드</button>
       <button data-tab="me"><span class="ni">📋</span>내 정보</button>
     </nav>
   </section>
@@ -232,6 +245,25 @@ const ACTIONS = [
   {id:'global', tier:'exec', ic:'🌏', nm:'해외 진출 추진', st:-14, sr:12, perf:34, ps:'eng', g:{eng:2}, d:'영어 높을수록 유리'},
   {id:'board', tier:'exec', ic:'🗳️', nm:'이사회 설득', st:-8, sr:12, perf:24, ps:'lead', g:{lead:3,net:3}, d:'리더십·인맥↑'},
   {id:'esg', tier:'exec', ic:'🌱', nm:'사회공헌 캠페인', st:-8, sr:-2, perf:18, rep:4, d:'평판↑ 마음 편함'},
+  // 마케팅 (결과가 반응 따라 갈림)
+  {id:'challenge', tier:'mk', minLv:0, maxLv:4, ic:'🎵', nm:'숏폼 챌린지 찍기', st:-8, sr:4, d:'트렌드 높을수록 대박',
+    mk:{stat:['trend'], base:.35, big:{perf:30,rep:3,trend:3}, mid:{perf:10}, bad:{rep:-3,sr:8},
+        bigT:'챌린지가 떡상했어요!', midT:'반응이 무난했어요', badT:'"직원분 억지로 시킨 듯" 댓글이…'}},
+  {id:'influ', tier:'mk', minLv:2, maxLv:6, ic:'🤳', nm:'인플루언서 촬영 섭외', st:-10, sr:7, d:'인맥·트렌드로 성공률↑',
+    mk:{stat:['net','trend'], base:.3, big:{perf:40,rep:4,net:3}, mid:{perf:15,net:1}, bad:{rep:-5,sr:10},
+        bigT:'협찬 영상이 알고리즘을 탔어요!', midT:'영상이 무난하게 올라갔어요', badT:'"광고 티 너무 남" 뒷광고 논란…'}},
+  {id:'yt', tier:'mk', minLv:3, ic:'🎬', nm:'유튜브 콘텐츠 촬영', st:-12, sr:8, d:'회사 채널 콘텐츠 제작',
+    mk:{stat:['trend','know'], base:.3, big:{perf:45,rep:5,trend:3}, mid:{perf:18}, bad:{rep:-4,sr:10},
+        bigT:'"현직자 꿀템 추천" 영상이 대박!', midT:'구독자가 조금 늘었어요', badT:'싫어요가 좋아요보다 많아요…'}},
+  {id:'celeb', tier:'mk', minLv:5, ic:'🌟', nm:'연예인 매장 촬영', st:-14, sr:12, d:'대박 아니면 논란, 하이리스크',
+    mk:{stat:['net'], base:.25, big:{perf:70,rep:8,net:4}, mid:{perf:25}, bad:{rep:-10,sr:15,perf:-20},
+        bigT:'매장 앞이 마비될 만큼 대박!', midT:'기사 몇 개 나고 끝났어요', badT:'촬영장 태도 논란이 터졌어요…'}},
+  {id:'campaign', tier:'mk', minLv:6, ic:'📣', nm:'브랜드 챌린지 캠페인', st:-12, sr:12, d:'전국 해시태그 캠페인',
+    mk:{stat:['trend','lead'], base:.25, big:{perf:80,rep:8,trend:4}, mid:{perf:30}, bad:{rep:-8,sr:14,perf:-15},
+        bigT:'챌린지 참여 50만 건 돌파!', midT:'업계에서만 화제였어요', badT:'"오글거린다" 밈이 돼버렸어요…'}},
+  {id:'amb', tier:'mk', minLv:7, ic:'🌍', nm:'글로벌 앰배서더 계약', st:-10, sr:14, d:'영어·인맥이 중요',
+    mk:{stat:['eng','net'], base:.25, big:{perf:100,rep:10}, mid:{perf:35}, bad:{rep:-12,sr:16,perf:-25},
+        bigT:'해외 뉴스에도 나왔어요!', midT:'무난한 계약이었어요', badT:'앰배서더 사생활 논란이 터졌어요…'}},
   // 자기계발
   {id:'study', tier:'grow', ic:'📚', nm:'신상 공부', st:-6, sr:3, g:{know:4}, d:'뷰티 지식 +4'},
   {id:'sns', tier:'grow', ic:'📱', nm:'트렌드 서칭', st:-4, sr:-2, g:{trend:4}, d:'트렌드 +4'},
@@ -312,7 +344,7 @@ function fxText(a){
 function actBtn(a){
   const dis = S.ap<=0 || (a.money && S.money < -a.money);
   return `<button class="act" data-act="${a.id}" ${dis?'disabled':''}>
-    <span class="ic">${a.ic}</span><span class="nm">${a.nm}</span><span class="fx">${fxText(a)}</span></button>`;
+    <span class="ic">${a.ic}</span><span class="nm">${a.nm}</span><span class="fx">${a.mk?a.d+' · ':''}${fxText(a)}</span></button>`;
 }
 function apRow(){
   let dots=''; for(let i=0;i<3;i++) dots += `<i class="${i<3-S.ap?'used':''}"></i>`;
@@ -325,8 +357,10 @@ function endBtn(){
 function renderWork(){
   const t = TIER(S.lv);
   const acts = ACTIONS.filter(a=>a.tier===t);
+  const mk = ACTIONS.filter(a=>a.tier==='mk' && (a.minLv||0)<=S.lv && (a.maxLv??8)>=S.lv);
   return promoCard() + apRow() +
-    `<div class="section-label">${TIER_NAME[t]}</div><div class="grid">${acts.map(actBtn).join('')}</div>` + endBtn();
+    `<div class="section-label">${TIER_NAME[t]}</div><div class="grid">${acts.map(actBtn).join('')}</div>` +
+    `<div class="section-label">마케팅 · 결과는 반응 따라</div><div class="grid">${mk.map(actBtn).join('')}</div>` + endBtn();
 }
 function renderGrow(){
   const acts = ACTIONS.filter(a=>a.tier==='grow' && (a.minLv||0)<=S.lv);
@@ -378,7 +412,7 @@ function renderMe(){
 function render(){
   applyTheme(); renderHeader();
   const m = $('main');
-  m.innerHTML = tab==='work'?renderWork():tab==='grow'?renderGrow():tab==='move'?renderMove():renderMe();
+  m.innerHTML = tab==='work'?renderWork():tab==='grow'?renderGrow():tab==='move'?renderMove():tab==='brand'?renderBrand():renderMe();
   document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on', b.dataset.tab===tab));
   save();
 }
@@ -439,12 +473,257 @@ function doAction(id){
   if(a.sr) S.stress = clamp(S.stress + (a.sr>0 ? a.sr*c.stressMul : a.sr));
   if(a.money) S.money += a.money;
   if(a.rep) S.rep[S.co] = clamp(S.rep[S.co]+a.rep);
+  if(a.mk){ mkResult(a); render(); return; }
   if(S.stamina<30 && a.perf) out.push('지쳐서 효율↓');
   toast(`${a.ic} ${out.join(' · ') || a.nm}`);
   render();
   if(S.ap===0) setTimeout(()=>{ const b=$('endMonth'); if(b) b.scrollIntoView({behavior:'smooth',block:'center'}); },50);
 }
+function mkResult(a){
+  const m = a.mk, avg = m.stat.reduce((t,k)=>t+S.stats[k],0)/m.stat.length;
+  const chance = Math.min(.85, m.base + avg/160), r = Math.random();
+  const kind = r < chance*.5 ? 'big' : r < chance + (1-chance)*.5 ? 'mid' : 'bad';
+  const o = m[kind], c = CO[S.co], lines = [];
+  S.mkHits = (S.mkHits||0) + 1;
+  if(o.perf){ const p = Math.round(o.perf*(o.perf>0?c.perfMul:1)); S.prog = Math.max(0, S.prog+p); lines.push(`승진 성과 ${p>0?'+':''}${p}`); }
+  if(o.rep){ S.rep[S.co] = clamp(S.rep[S.co]+o.rep); lines.push(`회사 평판 ${o.rep>0?'+':''}${o.rep}`); }
+  for(const k of Object.keys(STAT)) if(o[k]) lines.push(`${STAT[k]} +${gainStat(k,o[k])}`);
+  if(o.sr){ S.stress = clamp(S.stress + o.sr*c.stressMul); lines.push(`스트레스 +${o.sr}`); }
+  const views = kind==='big' ? (50+Math.floor(Math.random()*250))+'만' : kind==='mid' ? (1+Math.floor(Math.random()*29))+'만' : (3+Math.floor(Math.random()*17))*1000+'';
+  const head = {big:['🚀','대박!'], mid:['🙂','무난'], bad:['🔥','역풍']}[kind];
+  if(kind==='big') setTimeout(confetti, 200);
+  addHist(`${a.nm}: ${head[1]} (조회수 ${views})`);
+  sheet({ic:head[0], title:`${a.nm} — ${head[1]}`,
+    body:`<p style="text-align:center">${m[kind+'T']}<br><span style="color:var(--sub)">조회수 ${views}</span></p>
+      <table>${lines.map(l=>{const [k,...v]=l.split(' ');return `<tr><td>${k}</td><td>${v.join(' ')}</td></tr>`;}).join('')}</table>
+      <p style="font-size:13px;color:var(--sub)">성공 확률은 ${m.stat.map(k=>STAT[k]).join('·')} 능력치가 높을수록 올라가요.</p>`,
+    btns:[{label:'확인', cls:'accent'}]});
+}
 const living = () => 90 + S.lv*25;
+
+/* ================= 브랜드 관리 ================= */
+const BRAND_POOL = [
+  {nm:'루멘더마', cat:'스킨케어'}, {nm:'포근', cat:'색조'}, {nm:'그린뮤즈', cat:'클린'}, {nm:'썬로그', cat:'선케어'},
+  {nm:'모노헤어', cat:'헤어'}, {nm:'노트 드 뮤', cat:'향수'}, {nm:'바삭팩', cat:'마스크팩'}, {nm:'젤리팝', cat:'색조'},
+  {nm:'오로라밤', cat:'클린'}, {nm:'하이드랩', cat:'이너뷰티'}, {nm:'물빛연구소', cat:'스킨케어'}, {nm:'세븐선', cat:'선케어'},
+  {nm:'살롱드윤', cat:'헤어'}, {nm:'무드노트', cat:'향수'}, {nm:'톡톡마스크', cat:'마스크팩'}, {nm:'리틀포레', cat:'클린'},
+  {nm:'블러쉬룸', cat:'색조'}, {nm:'데일리진', cat:'스킨케어'}
+];
+const STAGES = ['온라인 테스트','일부 매장','전국 매장','플래그십 전문관'];
+const STAGE_MUL = [.5, 1, 1.7, 2.4];
+const STAGE_NEED = [2.2, 4.5, 8];          // 다음 단계로 넓히는 데 필요한 월매출(억)
+const SHELF = {gondola:{nm:'일반 곤돌라', mul:1, slots:99}, newz:{nm:'신제품존', mul:1.15, slots:2},
+               counter:{nm:'계산대 앞', mul:1.12, slots:1}, end:{nm:'엔드 매대', mul:1.25, slots:2}};
+const FEE = {oy:27, ms:24, sc:30, sp:28};
+const DIRS = {
+  none:{nm:'방향 없음', ic:'➖', d:'특별한 마케팅 없이 판매', fit:[]},
+  sale:{nm:'세일 집중', ic:'🏷️', d:'3·6·9·12월 대형 세일 달에 매출 크게↑. 행사비 부담으로 브랜드 만족 조금↓', fit:['스킨케어','선케어','마스크팩','헤어','색조','클린','향수','이너뷰티']},
+  excl:{nm:'단독 기획세트', ic:'🎁', d:'전용 패키지·증정품으로 꾸준히↑. 패키지 비용은 브랜드 부담, 가끔 재고 과잉', fit:['스킨케어','선케어','클린','마스크팩']},
+  viral:{nm:'숏폼·인플루언서', ic:'🤳', d:'터지면 대박, 아니면 평범. 트렌드 능력치 높을수록 잘 터짐', fit:['색조','마스크팩','헤어']},
+  popup:{nm:'체험 팝업', ic:'🎪', d:'성수 팝업·체험존. 향수·색조·헤어에 강함', fit:['향수','색조','헤어']},
+  tour:{nm:'외국인 관광객', ic:'🧳', d:'명동·성수 관광객 공략. 영어 능력치 높을수록 유리', fit:['스킨케어','마스크팩','선케어','클린']},
+  award:{nm:'리뷰·어워즈 노리기', ic:'🏆', d:'체험단·리뷰 이벤트. 연말 어워즈 1위 확률↑', fit:['스킨케어','선케어','이너뷰티','클린']}
+};
+const CO_DIR = {oy:{sale:.15, tour:.1}, ms:{viral:.15, popup:.08}, sc:{popup:.15}, sp:{award:.08, tour:.05}};
+const CO_DIR_NOTE = {oy:'세일·관광객 전략이 특히 잘 먹혀요', ms:'숏폼·팝업(뷰티 페스타) 전략이 잘 먹혀요', sc:'체험 팝업·향수가 강해요', sp:'리뷰·어워즈와 관광객 전략이 잘 먹혀요'};
+const rnd = (a,b)=>a+Math.random()*(b-a);
+const saleMonth = () => S.m%3===0;
+const rivals = () => ['올리브영','무신사 뷰티','시코르','다이소','뷰티컬리'].filter(n=>n!==CO[S.co].name);
+
+function makeBrand(p, stage){
+  const b = {nm:p.nm, cat:p.cat, stage, base:+rnd(1.6,4.2).toFixed(2), sales:0, trend:0, loyal:Math.round(rnd(50,75)),
+    fee:FEE[S.co]+Math.round(rnd(-1,1)), exp:Math.round(rnd(2,11)), shelf:'gondola', dir:'none', excl:false, ba:0};
+  b.sales = +(b.base*STAGE_MUL[stage]).toFixed(1);
+  return b;
+}
+function ensureBrands(){
+  if(S.brands) return;
+  const pool = [...BRAND_POOL].sort(()=>Math.random()-.5);
+  if(S.co==='sc') pool.sort((a,b)=>(b.cat==='향수')-(a.cat==='향수'));
+  S.brands = pool.slice(0,6).map(p=>makeBrand(p, Math.random()<.5?1:2));
+  S.fair = S.fair||0;
+}
+function shelfUsed(k){ return S.brands.filter(b=>b.shelf===k).length; }
+function dirMul(b){
+  const d = b.dir||'none'; if(d==='none') return 1;
+  let m = 1 + (DIRS[d].fit.includes(b.cat)?.12:0) + (CO_DIR[S.co][d]||0);
+  if(d==='sale') m += saleMonth()? .55 : -.05;
+  if(d==='excl') m += .12;
+  if(d==='viral') m += Math.random() < .25+S.stats.trend/300 ? .6 : -.1;
+  if(d==='popup') m += .08;
+  if(d==='tour') m += S.stats.eng/250;
+  if(d==='award') m += .03;
+  return m;
+}
+function brandMonth(){
+  ensureBrands();
+  const notes = []; let total = 0;
+  for(const b of S.brands){
+    b.base = Math.max(.6, b.base*(1 + rnd(-.05,.07) + (b.loyal-50)/2500));
+    const prev = b.sales;
+    const dm = dirMul(b);
+    b.sales = +(b.base*STAGE_MUL[b.stage]*SHELF[b.shelf].mul*dm*(b.ba>0?1.2:1)*(b.excl?1.12:1)).toFixed(1);
+    if(b.ba>0) b.ba--;
+    b.trend = prev ? b.sales/prev-1 : 0;
+    if(b.dir==='viral' && dm>1.5) notes.push(`🤳 ${b.nm} 숏폼이 터졌어요!`);
+    if(b.dir==='excl' && Math.random()<.08){ S.prog = Math.max(0,S.prog-15); notes.push(`📦 ${b.nm} 기획세트 재고 과잉 (성과 −15)`); }
+    let dl = (b.trend>0?1:-1) + (b.shelf!=='gondola'?1:0) - (b.fee-26)*.6;
+    if(b.dir==='sale') dl -= 1; if(b.dir==='excl') dl -= 1.5;
+    b.loyal = clamp(Math.round(b.loyal+dl));
+    b.exp--;
+    total += b.sales;
+  }
+  const perf = Math.round(total*(S.lv>=5?1.6:.8)*CO[S.co].perfMul);
+  S.prog += perf;
+  S.fair = Math.max(0,(S.fair||0)-2);
+  return {total, perf, notes};
+}
+function loseBrand(b, why){
+  const r = rivals()[Math.floor(Math.random()*rivals().length)];
+  S.brands = S.brands.filter(x=>x!==b);
+  S.rep[S.co] = clamp(S.rep[S.co]-2);
+  addHist(`${b.nm}, ${r}(으)로 이탈`);
+  return `${b.nm}이(가) ${why} → ${r}`;
+}
+function brandEvents(){
+  for(const b of [...S.brands]) if(b.exp<=0) renewSheet(b);
+  const weak = S.brands.filter(b=>b.loyal<38 && b.exp>0);
+  if(weak.length && Math.random()<.4) poachSheet(weak[0]);
+  if(S.lv>=5 && S.brands.length<8 && Math.random()<.3) pitchSheet();
+  if(S.lv>=5 && S.m===12 && S.brands.length) awardSheet();
+  if((S.fair||0)>40 && Math.random() < S.fair/250) fairSheet();
+}
+function brandLine(b){
+  return `<b>${b.cat}</b> · ${STAGES[b.stage]} · ${SHELF[b.shelf].nm}<br>월매출 ${b.sales}억 · 수수료 ${b.fee}% · 브랜드 만족 ${b.loyal}`;
+}
+function renewSheet(b){
+  const top = b.sales >= Math.max(...S.brands.map(x=>x.sales));
+  const bar = top ? 10 : 0;
+  sheet({ic:'📝', title:`${b.nm} 계약 만료`, body:`${brandLine(b)}
+    ${top?'<p>🔥 지금 제일 잘 팔리는 브랜드라 협상력이 세요. 무리하면 다른 채널로 갈 수 있어요.</p>':''}
+    <p class="memo">현실 메모: 잘 팔리는 브랜드와는 수수료, 단독 기획세트, 신제품 선런칭, 세일 참여를 주고받으며 재계약해요.</p>`,
+    btns:[
+      {label:'조건 그대로 재계약<small>만족도 '+(35+bar)+' 이상이면 성공</small>', fn:()=>{ if(b.loyal<35+bar) return loseBrand(b,'조건이 안 맞는다며 떠났어요'); b.exp=12; addHist(`${b.nm} 재계약`); return `${b.nm} 1년 재계약`; }},
+      {label:'수수료 2%p 올려 재계약<small>마진↑ 성과 +25, 만족 −15</small>', fn:()=>{ b.fee+=2; b.loyal=clamp(b.loyal-15); if(b.loyal<30+bar) return loseBrand(b,'수수료 인상에 반발해 떠났어요'); b.exp=12; S.prog+=25; return '마진을 올렸어요 (성과 +25)'; }},
+      {label:'수수료 1%p 낮추고 단독 선런칭 받기<small>만족 +8, 매출 꾸준히 +12%</small>', fn:()=>{ b.fee=Math.max(18,b.fee-1); b.loyal=clamp(b.loyal+8); b.excl=true; b.exp=12; addHist(`${b.nm} 단독 선런칭 계약`); return '신제품을 우리 채널에 먼저 내기로!'; }},
+      {label:'경쟁사 행사 참여 금지 조건 걸기<small>독점 효과↑ · 공정위 리스크 +25</small>', cls:'ghost', fn:()=>{ b.exp=12; b.excl=true; b.loyal=clamp(b.loyal-10); S.fair=clamp((S.fair||0)+25); return '독점은 얻었지만 공정위 리스크가 올랐어요'; }},
+      {label:'퇴점시키기', cls:'ghost', fn:()=>{ S.brands=S.brands.filter(x=>x!==b); addHist(`${b.nm} 퇴점`); return `${b.nm} 퇴점 처리`; }}
+    ]});
+}
+function poachSheet(b){
+  const r = rivals()[Math.floor(Math.random()*rivals().length)];
+  sheet({ic:'🕵️', title:`${r}이(가) ${b.nm}을(를) 노려요`, body:`더 낮은 수수료와 단독 행사를 제안받았대요. 지금 브랜드 만족 ${b.loyal}.
+    <p class="memo">현실 메모: 잘 크는 브랜드는 무신사 뷰티·다이소·컬리 같은 다른 채널로 넓히거나, 아예 해외로 직행하기도 해요.</p>`,
+    btns:[
+      {label:'수수료 2%p 인하로 붙잡기<small>만족 +20, 성과 −15</small>', fn:()=>{ b.fee-=2; b.loyal=clamp(b.loyal+20); S.prog=Math.max(0,S.prog-15); return '붙잡았어요'; }},
+      {label:'엔드 매대 약속하기<small>자리가 있으면 만족 +15</small>', fn:()=>{ if(b.shelf==='end' || shelfUsed('end')<SHELF.end.slots){ b.shelf='end'; b.loyal=clamp(b.loyal+15); return '엔드 매대로 옮겨 붙잡았어요'; } b.loyal=clamp(b.loyal+5); return '엔드 매대가 꽉 차서 약속만 했어요 (만족 +5)'; }},
+      {label:'보내준다', cls:'ghost', fn:()=>loseBrand(b,'경쟁사로 옮겼어요')}
+    ]});
+}
+function pitchSheet(){
+  const pool = BRAND_POOL.filter(p=>!S.brands.some(b=>b.nm===p.nm));
+  if(!pool.length) return;
+  const p = pool[Math.floor(Math.random()*pool.length)];
+  const score = Math.round(rnd(40,95)), cap = Math.random()<.7;
+  sheet({ic:'📦', title:`입점 제안: ${p.nm}`, body:`${p.cat} 신생 브랜드예요.<br>제안서 점수 <b>${score}</b> · 생산·출고 능력 <b>${cap?'충분':'불안'}</b>
+    <p class="memo">현실 메모: 입점은 보통 상담 → 품평회 → 신용평가 → 계약 순서예요. 처음엔 일부 채널에서 시험 판매하고, 잘 팔리면 매장으로 넓혀요.</p>`,
+    btns:[
+      {label:'품평회 통과 → 온라인 테스트 입점', cls:'accent', fn:()=>{ const b=makeBrand(p,0); b.base=+((score/24)*(cap?1:.7)).toFixed(2); b.exp=12; b.loyal=70; S.brands.push(b); gainStat('trend',1); addHist(`${p.nm} 온라인 테스트 입점`); return `${p.nm} 입점! 잘 팔리면 매장으로 넓혀요`; }},
+      {label:'이번엔 보류', cls:'ghost'}
+    ]});
+}
+function awardSheet(){
+  const score = b => b.sales*(b.dir==='award'?1.5:1)*rnd(.8,1.2);
+  const w = [...S.brands].sort((a,b)=>score(b)-score(a))[0];
+  w.loyal = clamp(w.loyal+15); w.base *= 1.1; S.prog += 40;
+  addHist(`연말 어워즈 1위: ${w.nm}`);
+  sheet({ic:'🏆', title:`연말 어워즈 1위: ${w.nm}`, body:`1년 구매 데이터로 뽑은 올해의 제품이에요. 내년 매대 노출이 늘고 브랜드가 크게 고마워해요.<br>성과 +40 · ${w.nm} 만족 +15`,
+    btns:[{label:'축하해요!', cls:'accent'}]});
+  setTimeout(confetti, 300);
+}
+function fairSheet(){
+  sheet({ic:'⚖️', title:'공정위 조사가 나왔어요', body:`납품업체에 불리한 조건을 강요했다는 신고가 들어왔어요. (공정위 리스크 ${S.fair})
+    <p class="memo">현실 메모: 경쟁사 행사 참여를 막거나 판촉사원 인건비를 브랜드에 떠넘겼다가 과징금을 받은 실제 사례가 업계에 있어요.</p>`,
+    btns:[
+      {label:'성실히 협조하고 조건 시정<small>평판 −10, 성과 −20%</small>', fn:()=>{ S.rep[S.co]=clamp(S.rep[S.co]-10); S.prog=Math.floor(S.prog*.8); S.fair=10; S.brands.forEach(b=>b.loyal=clamp(b.loyal+5)); addHist('공정위 조사, 시정 조치'); return '시정 조치로 마무리했어요'; }},
+      {label:'끝까지 법적 대응<small>반반 확률, 스트레스 +20</small>', fn:()=>{ S.stress=clamp(S.stress+20); S.fair=15; if(Math.random()<.5){ addHist('공정위 소송 일부 승소'); return '과징금 일부가 취소됐어요!'; } S.rep[S.co]=clamp(S.rep[S.co]-18); S.prog=Math.floor(S.prog*.6); addHist('공정위 소송 패소'); return '패소… 평판 −18, 성과 −40%'; }}
+    ]});
+}
+
+/* 브랜드 탭 */
+function renderBrand(){
+  if(S.lv<3) return `<div class="card"><h3>🏷️ 브랜드 관리</h3><div style="font-size:14px;line-height:1.7;color:var(--sub)">
+    지금은 매장 직원이라 브랜드를 직접 맡지 않아요.<br>
+    • <b>${title(S.co,3)}</b>(이)가 되면: 매대 배치<br>
+    • <b>${title(S.co,5)}</b>(이)가 되면: 입점 심사, 재계약, 마케팅 방향, 판촉사원<br>
+    담당 브랜드 매출이 그대로 승진 성과가 돼요.</div></div>` + realMemo();
+  ensureBrands();
+  const total = S.brands.reduce((t,b)=>t+b.sales,0);
+  const nextSale = [3,6,9,12].find(m=>m>=S.m) || 3;
+  let h = `<div class="card"><h3>🏷️ 담당 브랜드 ${S.brands.length}개</h3>
+    <div class="chips"><span class="chip ok">월매출 ${total.toFixed(1)}억</span><span class="chip">${saleMonth()?'🔥 이번 달 '+CO[S.co].sale:'다음 '+CO[S.co].sale+': '+nextSale+'월'}</span>
+    ${S.lv>=5?`<span class="chip ${(S.fair||0)>40?'no':''}">공정위 리스크 ${S.fair||0}</span>`:''}</div>
+    <p class="memo">💡 ${CO[S.co].name}: ${CO_DIR_NOTE[S.co]}. 브랜드를 눌러서 관리하세요.</p></div>`;
+  S.brands.forEach((b,i)=>{
+    const t = Math.round(b.trend*100);
+    h += `<button class="card bcard" data-brand="${i}">
+      <div class="btop"><span class="bnm">${b.nm}</span><span class="chip">${b.cat}</span>
+        <span class="bsales">${b.sales}억<small class="${t>=0?'up':'down'}">${t>=0?'▲':'▼'} ${Math.abs(t)}%</small></span></div>
+      <div class="chips"><span class="chip">${STAGES[b.stage]}</span><span class="chip">${SHELF[b.shelf].nm}</span>
+        <span class="chip">${DIRS[b.dir].ic} ${DIRS[b.dir].nm}</span>${b.excl?'<span class="chip ok">단독</span>':''}
+        <span class="chip ${b.exp<=2?'no':''}">계약 ${b.exp}개월</span></div>
+      <div style="font-size:12px;color:var(--sub)">브랜드 만족 ${b.loyal} · 수수료 ${b.fee}%</div>
+      <div class="mini"><i style="width:${b.loyal}%;background:${b.loyal<38?'var(--bad)':'var(--accent)'}"></i></div></button>`;
+  });
+  return h + realMemo();
+}
+function realMemo(){
+  return `<details class="card"><summary>📖 실제 업계는 이렇게 돌아가요</summary><ul>
+    <li>입점은 보통 <b>상담 → 품평회 → 신용평가 → 계약</b>. 일부 채널에서 시험 판매 후 넓히는 경우가 많아요.</li>
+    <li>2024년 공정위 실태조사 보도 기준, H&B 오프라인 실질 수수료는 약 <b>27%</b>, 온라인은 약 <b>23.5%</b>예요.</li>
+    <li>대형 세일은 <b>3·6·9·12월 연 4회</b>가 대표적이에요. 세일 기간엔 앱 배너·검색 상단 광고비도 올라요.</li>
+    <li>연말 어워즈는 1년 구매 데이터로 뽑아요. 수상하면 다음 해 매대 노출에 큰 도움이 돼요.</li>
+    <li>단독 기획세트는 노출이 크지만 패키지·증정품 비용은 브랜드가 부담해요.</li>
+    <li>매대는 엔드 매대·신제품존·계산대 앞처럼 위치마다 효과가 달라요. 자리값과 집기 비용은 보통 브랜드가 내요.</li>
+    <li>협찬 영상은 '광고' 표시를 제목이나 첫 해시태그에 해야 해요 (2020년 공정위 지침).</li>
+    <li>경쟁사 행사 참여를 막거나 판촉사원 인건비를 떠넘기다 과징금을 받은 사례가 업계에 있어요.</li>
+    <li>잘 크는 브랜드는 다른 채널(무신사 뷰티·다이소·컬리)로 넓히거나 해외로 직행하기도 해요.</li>
+    <li style="color:var(--sub)">게임 속 브랜드 이름과 숫자는 모두 지어낸 거예요.</li></ul></details>`;
+}
+function brandSheet(i){
+  const b = S.brands[i]; if(!b) return;
+  const btns = [{label:'🗂️ 매대 위치 바꾸기', fn:()=>{ shelfSheet(b); }}];
+  if(S.lv>=5) btns.push({label:'🎯 마케팅 방향 정하기', fn:()=>{ dirSheet(b); }});
+  if(S.lv>=5 && b.stage<3) btns.push({label:`📈 ${STAGES[b.stage+1]}(으)로 확대<small>행동 1회 · 월매출 ${STAGE_NEED[b.stage]}억 이상 필요</small>`, fn:()=>{
+    if(S.ap<=0) return '이번 달 행동을 다 썼어요';
+    if(b.sales < STAGE_NEED[b.stage]) return `월매출 ${STAGE_NEED[b.stage]}억이 넘어야 넓힐 수 있어요`;
+    S.ap--; b.stage++; b.loyal=clamp(b.loyal+10); S.prog+=20; addHist(`${b.nm} ${STAGES[b.stage]} 확대`); return `${b.nm} ${STAGES[b.stage]} 확대! (성과 +20)`; }});
+  if(S.lv>=5) btns.push({label:'🧑‍💼 판촉사원 파견<small>행동 1회 · 3개월간 매출 +20%</small>', fn:()=>{ baSheet(b); }});
+  btns.push({label:'닫기', cls:'ghost'});
+  sheet({ic:'🏷️', title:b.nm, body:`${brandLine(b)}<br>마케팅: ${DIRS[b.dir].ic} ${DIRS[b.dir].nm} · 계약 ${b.exp}개월 남음${b.excl?' · 단독 계약':''}`, btns});
+}
+function shelfSheet(b){
+  sheet({ic:'🗂️', title:`${b.nm} 매대 위치`, body:`좋은 자리는 수가 정해져 있어요. 좋은 자리에 두면 매출과 브랜드 만족이 올라요.`,
+    btns:[...Object.entries(SHELF).map(([k,v])=>{
+      const used = shelfUsed(k) - (b.shelf===k?1:0), full = used>=v.slots;
+      return {label:`${v.nm}${b.shelf===k?' ✓':''}<small>매출 ×${v.mul}${v.slots<99?` · ${shelfUsed(k)}/${v.slots}자리`:''}</small>`, cls:b.shelf===k?'accent':'ghost',
+        fn:()=>{ if(full) return `${v.nm}이(가) 꽉 찼어요. 다른 브랜드를 먼저 빼세요`; b.shelf=k; return `${b.nm} → ${v.nm}`; }};
+    }), {label:'닫기', cls:'ghost'}]});
+}
+function dirSheet(b){
+  sheet({ic:'🎯', title:`${b.nm} 마케팅 방향`, body:`${b.cat} 브랜드예요. 카테고리와 맞는 방향을 고르면 효과가 커요. ${CO[S.co].name}은(는) ${CO_DIR_NOTE[S.co]}.`,
+    btns:[...Object.entries(DIRS).map(([k,v])=>({label:`${v.ic} ${v.nm}${b.dir===k?' ✓':''}${v.fit.includes(b.cat)&&k!=='sale'?' 👍':''}<small>${v.d}</small>`,
+      cls:b.dir===k?'accent':'ghost', fn:()=>{ b.dir=k; return `${b.nm}: ${v.nm}`; }})), {label:'닫기', cls:'ghost'}]});
+}
+function baSheet(b){
+  sheet({ic:'🧑‍💼', title:'판촉사원 파견', body:`${b.nm} 매장에 판촉사원을 3개월 붙여요. 인건비는 누가 낼까요?
+    <p class="memo">현실 메모: 판촉사원 인건비를 브랜드에 떠넘겼다가 제재받은 사례가 있어요.</p>`,
+    btns:[
+      {label:'우리 회사 예산으로<small>행동 1회 · 성과 −15</small>', fn:()=>{ if(S.ap<=0) return '이번 달 행동을 다 썼어요'; S.ap--; b.ba=3; S.prog=Math.max(0,S.prog-15); b.loyal=clamp(b.loyal+5); return '판촉사원 투입! 브랜드도 고마워해요'; }},
+      {label:'브랜드에 부담시키기<small>행동 1회 · 만족 −10, 공정위 리스크 +12</small>', fn:()=>{ if(S.ap<=0) return '이번 달 행동을 다 썼어요'; S.ap--; b.ba=3; b.loyal=clamp(b.loyal-10); S.fair=clamp((S.fair||0)+12); return '판촉사원 투입 (브랜드는 불만)'; }},
+      {label:'취소', cls:'ghost'}
+    ]});
+}
 
 /* ================= 월말 ================= */
 function endMonth(){
@@ -456,12 +735,17 @@ function endMonth(){
   S.mir++; S.total++; S.ap = 3;
   S.rep[S.co] = clamp(S.rep[S.co]+1);
   S.m++; if(S.m>12){ S.m=1; S.y++; S.age++; }
+  const br = S.lv>=3 ? brandMonth() : null;
   sheet({ic:'🗓️', title:`${S.y}년 ${S.m}월 시작`, body:`<table>
+    ${br?`<tr><td>담당 브랜드 매출</td><td>${br.total.toFixed(1)}억</td></tr><tr><td>브랜드 성과</td><td>+${br.perf}</td></tr>`:''}
     <tr><td>월급</td><td>+${fmtMoney(salary)}</td></tr>
     <tr><td>생활비</td><td>−${fmtMoney(live)}</td></tr>
     <tr><td>잔고</td><td>${fmtMoney(S.money)}</td></tr></table>
-    ${S.money<0?'<p style="color:var(--bad)">통장이 마이너스예요. 스트레스가 더 쌓여요.</p>':''}`,
+    ${S.money<0?'<p style="color:var(--bad)">통장이 마이너스예요. 스트레스가 더 쌓여요.</p>':''}
+    ${br&&br.notes.length?`<p class="memo">${br.notes.join('<br>')}</p>`:''}
+    ${saleMonth()?`<p class="memo">🔥 이번 달은 ${CO[S.co].sale} 달이에요. '세일 집중' 브랜드 매출이 크게 뛰어요.</p>`:''}`,
     btns:[{label:'확인', cls:'accent'}]});
+  if(br) brandEvents();
 
   if(S.stress >= 100){
     S.stress = 45; S.prog = Math.floor(S.prog*.5); S.stamina = 70;
@@ -506,6 +790,7 @@ function switchCo(c, lv, how){
   const prev = S.co;
   if(S.mir < 6) S.rep[prev] = clamp(S.rep[prev]-8);
   S.co = c; S.lv = lv; S.prog = 0; S.mir = 0; S.lastSwitch = S.total;
+  S.brands = null; S.fair = 0;
   S.stress = clamp(S.stress-15);
   if(!S.companies.includes(c)) S.companies.push(c);
   S.best = Math.max(S.best, lv);
@@ -556,6 +841,12 @@ const EVENTS = [
   {min:0,max:8, ic:'🩺', t:'건강검진 결과', b:'"스트레스 수치가 높아요. 쉬셔야 합니다."', cond:()=>S.stress>65,
     c:[{l:'연차 쓰고 쉰다', f:()=>{S.stress=clamp(S.stress-30);S.stamina=clamp(S.stamina+30);S.ap=Math.max(0,S.ap-1);return '다음 달 행동 1회 줄고, 푹 쉬었어요';}},
        {l:'괜찮아, 버틴다', f:()=>{S.stress=clamp(S.stress+5);return '몸이 무거워요…';}}]},
+  {min:0,max:8, ic:'📈', t:'옛날 영상 역주행', b:'예전에 찍은 마케팅 영상이 갑자기 다시 뜨고 있어요.', cond:()=>(S.mkHits||0)>0,
+    c:[{l:'후속편 바로 찍기', f:()=>{S.prog+=20;S.stress=clamp(S.stress+8);return '후속편도 반응 좋아요 (성과 +20)';}},
+       {l:'그냥 즐긴다', f:()=>{S.rep[S.co]=clamp(S.rep[S.co]+3);return '평판 +3';}}]},
+  {min:2,max:8, ic:'📵', t:'협찬 논란', b:'예전에 섭외한 인플루언서가 뒷광고 논란에 휘말렸어요.', cond:()=>(S.mkHits||0)>1,
+    c:[{l:'빠르게 공식 사과', f:()=>{S.rep[S.co]=clamp(S.rep[S.co]-2);gainStat('lead',2);return '피해를 최소화했어요 (리더십↑)';}},
+       {l:'모르는 척 넘긴다', f:()=>{if(Math.random()<.5){S.rep[S.co]=clamp(S.rep[S.co]-8);return '더 크게 번졌어요 (평판 −8)';}return '조용히 지나갔어요';}}]},
   {min:2,max:7, ic:'📞', t:'헤드헌터의 전화', headhunt:true}
 ];
 
@@ -600,6 +891,7 @@ $('main').addEventListener('click', e=>{
       body:`<b>${title(c,o.lv)}</b>(으)로 입사해요.<br>지금 쌓은 승진 성과(${Math.floor(S.prog)})는 사라져요.${S.mir<6?'<br><span style="color:var(--bad)">6개월도 안 돼 나가면 지금 회사 평판이 떨어져요.</span>':''}`,
       btns:[{label:'이직한다', cls:'accent', fn:()=>switchCo(c,o.lv)},{label:'취소', cls:'ghost'}]});
   }
+  const bc = e.target.closest('[data-brand]'); if(bc) return brandSheet(+bc.dataset.brand);
   if(e.target.id==='endMonth') return endMonth();
   if(e.target.id==='resetBtn') return sheet({ic:'⚠️', title:'처음부터 다시?', body:'지금 커리어가 모두 지워져요.',
     btns:[{label:'다시 시작', cls:'accent', fn:()=>{localStorage.removeItem(SAVE_KEY);location.reload();}},{label:'취소', cls:'ghost'}]});
