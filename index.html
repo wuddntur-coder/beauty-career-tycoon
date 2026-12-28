@@ -156,7 +156,7 @@ details.card ul{padding-left:18px;margin:10px 0 0;font-size:13px;line-height:1.6
     <input id="nameInput" maxlength="8" placeholder="이름을 입력하세요" autocomplete="off">
     <button class="btn accent" id="startBtn">입사하기</button>
     <button class="btn ghost" id="continueBtn" style="display:none">이어하기</button>
-    <p class="disclaimer">팬이 만든 가상 게임입니다. 실제 회사·인물과 관계없으며<br>직급·연봉·사건은 모두 지어낸 설정이에요.</p>
+    <p class="disclaimer">팬이 만든 가상 게임입니다. 실제 회사·브랜드 이름을 쓰지만<br>직급·연봉·매출·사건은 모두 지어낸 설정이에요.</p>
   </section>
 
   <section id="game">
@@ -503,11 +503,14 @@ const living = () => 90 + S.lv*25;
 
 /* ================= 브랜드 관리 ================= */
 const BRAND_POOL = [
-  {nm:'루멘더마', cat:'스킨케어'}, {nm:'포근', cat:'색조'}, {nm:'그린뮤즈', cat:'클린'}, {nm:'썬로그', cat:'선케어'},
-  {nm:'모노헤어', cat:'헤어'}, {nm:'노트 드 뮤', cat:'향수'}, {nm:'바삭팩', cat:'마스크팩'}, {nm:'젤리팝', cat:'색조'},
-  {nm:'오로라밤', cat:'클린'}, {nm:'하이드랩', cat:'이너뷰티'}, {nm:'물빛연구소', cat:'스킨케어'}, {nm:'세븐선', cat:'선케어'},
-  {nm:'살롱드윤', cat:'헤어'}, {nm:'무드노트', cat:'향수'}, {nm:'톡톡마스크', cat:'마스크팩'}, {nm:'리틀포레', cat:'클린'},
-  {nm:'블러쉬룸', cat:'색조'}, {nm:'데일리진', cat:'스킨케어'}
+  {nm:'라운드랩', cat:'스킨케어'}, {nm:'토리든', cat:'스킨케어'}, {nm:'아누아', cat:'스킨케어'}, {nm:'닥터지', cat:'스킨케어'}, {nm:'에스트라', cat:'스킨케어'}, {nm:'넘버즈인', cat:'스킨케어'},
+  {nm:'롬앤', cat:'색조'}, {nm:'클리오', cat:'색조'}, {nm:'페리페라', cat:'색조'}, {nm:'어뮤즈', cat:'색조'}, {nm:'3CE', cat:'색조'}, {nm:'힌스', cat:'색조'},
+  {nm:'스킨1004', cat:'선케어'}, {nm:'비오레', cat:'선케어'}, {nm:'셀퓨전씨', cat:'선케어'},
+  {nm:'아로마티카', cat:'클린'}, {nm:'마녀공장', cat:'클린'}, {nm:'구달', cat:'클린'},
+  {nm:'려', cat:'헤어'}, {nm:'다슈', cat:'헤어'}, {nm:'닥터포헤어', cat:'헤어'},
+  {nm:'탬버린즈', cat:'향수'}, {nm:'논픽션', cat:'향수'}, {nm:'바이레도', cat:'향수'},
+  {nm:'메디힐', cat:'마스크팩'}, {nm:'바이오던스', cat:'마스크팩'}, {nm:'아비브', cat:'마스크팩'},
+  {nm:'뉴트리원', cat:'이너뷰티'}, {nm:'GRN+', cat:'이너뷰티'}
 ];
 const STAGES = ['온라인 테스트','일부 매장','전국 매장','플래그십 전문관'];
 const STAGE_MUL = [.5, 1, 1.7, 2.4];
@@ -688,7 +691,7 @@ function realMemo(){
     <li>협찬 영상은 '광고' 표시를 제목이나 첫 해시태그에 해야 해요 (2020년 공정위 지침).</li>
     <li>경쟁사 행사 참여를 막거나 판촉사원 인건비를 떠넘기다 과징금을 받은 사례가 업계에 있어요.</li>
     <li>잘 크는 브랜드는 다른 채널(무신사 뷰티·다이소·컬리)로 넓히거나 해외로 직행하기도 해요.</li>
-    <li style="color:var(--sub)">게임 속 브랜드 이름과 숫자는 모두 지어낸 거예요.</li></ul></details>`;
+    <li style="color:var(--sub)">브랜드 이름은 실제지만, 게임 속 매출·사건·계약은 모두 지어낸 거예요.</li></ul></details>`;
 }
 function brandSheet(i){
   const b = S.brands[i]; if(!b) return;
