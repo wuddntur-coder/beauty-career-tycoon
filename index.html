@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#ffffff">
+<title>뷰티 커리어 타이쿤</title>
+<meta name="claude:search" content="뷰티 매장 파트타이머로 시작해 회장까지 오르는 모바일 커리어 시뮬레이션 게임. 매달 행동을 골라 성과와 능력치를 쌓고 승진하며, 다른 뷰티 유통사로 이직할 수도 있다. 크림 톤 카드형 화면에 하단 탭이 있는 세로형 모바일 UI. 직장 생활 타이쿤, 경영 시뮬레이션 게임.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
+<style>
+:root{
+  --bg:#f8f5f0;--card:#fffdf9;--ink:#28221e;--sub:#82786f;--line:#ebe4dc;
+  --accent:#568a67;--accent-soft:#e7f0e8;--good:#3e8b61;--bad:#d56567;--warn:#d49a3a;
+  --radius:22px;--safe-b:env(safe-area-inset-bottom,0px);--safe-t:env(safe-area-inset-top,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;-webkit-font-smoothing:antialiased;overscroll-behavior:none}
+body{background:radial-gradient(ellipse at 50% -12%,#fff 0,rgba(255,255,255,0) 48%),var(--bg)}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
+#app{max-width:480px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column;background:linear-gradient(180deg,rgba(255,255,255,.34),transparent 320px)}
+
+/* ---------- start ---------- */
+#start{padding:calc(34px + var(--safe-t)) 22px calc(28px + var(--safe-b));display:flex;flex-direction:column;gap:17px;min-height:100dvh}
+#start>div:first-child{width:76px;height:76px;display:grid;place-items:center;border-radius:27px;background:linear-gradient(145deg,#fff 12%,var(--accent-soft));box-shadow:0 12px 30px rgba(70,54,37,.1);border:1px solid rgba(255,255,255,.9)}
+#start h1{font-size:32px;line-height:1.18;margin:1px 0 0;letter-spacing:-1.15px;font-weight:850}
+#start .lead{color:var(--sub);line-height:1.68;margin:0;font-size:15px;word-break:keep-all}
+.ladder{background:var(--card);border:1px solid rgba(90,70,49,.07);border-radius:var(--radius);padding:15px 17px;display:flex;flex-direction:column;gap:3px;font-size:14px;box-shadow:0 12px 30px rgba(61,48,34,.045)}
+.ladder div{display:flex;gap:11px;align-items:center;min-height:37px}
+.ladder b{min-width:25px;text-align:center;font-size:17px}
+#nameInput{width:100%;min-height:54px;padding:0 16px;border-radius:16px;border:1.5px solid var(--line);font:inherit;font-size:16px;background:var(--card);box-shadow:0 4px 12px rgba(61,48,34,.025);transition:border-color .18s,box-shadow .18s}
+#nameInput::placeholder{color:#aaa097}
+#nameInput:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
+.btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:54px;padding:13px 16px;border-radius:16px;font-weight:750;font-size:16px;background:var(--ink);color:#fff;text-align:center;box-shadow:0 8px 18px rgba(40,34,30,.12);transition:transform .14s,filter .14s,box-shadow .14s}
+.btn.accent{background:linear-gradient(135deg,var(--accent),color-mix(in srgb,var(--accent) 78%,#171817));box-shadow:0 9px 20px color-mix(in srgb,var(--accent) 26%,transparent)}
+.btn.ghost{background:#f0ece6;color:var(--ink);box-shadow:none}
+.btn:active{transform:scale(.985);filter:brightness(.96)}
+.btn[disabled]{opacity:.42;box-shadow:none}
+.disclaimer{font-size:11px;color:#999087;text-align:center;margin:12px 0 0;line-height:1.55}
+
+/* ---------- header ---------- */
+#game{display:none;flex-direction:column;min-height:100dvh}
+header{position:sticky;top:0;z-index:5;background:rgba(255,253,249,.94);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);padding:calc(11px + var(--safe-t)) 17px 13px;border-bottom:1px solid rgba(120,99,76,.12);box-shadow:0 5px 18px rgba(47,37,26,.035)}
+.hrow{display:flex;align-items:center;gap:11px;min-height:48px}
+.avatar{width:48px;height:48px;border-radius:17px;background:linear-gradient(145deg,var(--accent-soft),#fff);border:1px solid color-mix(in srgb,var(--accent) 18%,white);display:grid;place-items:center;font-size:25px;flex:none;box-shadow:0 5px 12px rgba(47,37,26,.06)}
+.who{flex:1;min-width:0}
+.who .co{display:inline-block;font-size:10px;letter-spacing:.02em;font-weight:750;color:#fff;background:var(--accent);padding:4px 9px;border-radius:99px;vertical-align:middle}
+.who .title{font-weight:800;font-size:16px;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.3px}
+.money{text-align:right;font-size:11px;color:var(--sub);white-space:nowrap}
+.money b{display:block;font-size:18px;letter-spacing:-.4px;color:var(--ink);margin-top:2px}
+.bars{display:grid;grid-template-columns:1fr 1fr;gap:13px;margin-top:13px}
+.bar{font-size:11px;color:var(--sub);font-weight:600}
+.bar .track{height:8px;background:#eee9e2;border-radius:99px;overflow:hidden;margin-top:6px}
+.bar .fill{height:100%;border-radius:99px;transition:width .35s}
+.bar.st .fill{background:linear-gradient(90deg,#79b77e,var(--good))}.bar.sr .fill{background:linear-gradient(90deg,#efaa79,var(--bad))}
+
+/* ---------- main ---------- */
+main{flex:1;padding:15px 15px calc(104px + var(--safe-b));display:flex;flex-direction:column;gap:13px}
+.card{background:var(--card);border:1px solid rgba(90,70,49,.07);border-radius:var(--radius);padding:17px;box-shadow:0 9px 25px rgba(61,48,34,.045)}
+.card h3{margin:0 0 12px;font-size:15px;letter-spacing:-.25px;font-weight:800}
+.promo .ptop{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;color:var(--sub)}
+.promo .ptop b{color:var(--ink);font-size:15px}
+.promo .track{height:13px;background:#eee9e2;border-radius:99px;overflow:hidden;margin:10px 0 11px;padding:2px}
+.promo .fill{height:100%;background:linear-gradient(90deg,color-mix(in srgb,var(--accent) 68%,white),var(--accent));border-radius:99px;transition:width .4s}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:11px;padding:6px 10px;border-radius:99px;background:#f2eee8;color:var(--sub);font-weight:600}
+.chip.ok{background:var(--accent-soft);color:var(--accent);font-weight:700}
+.chip.no{background:#f9e9e7;color:var(--bad);font-weight:700}
+
+.aprow{display:flex;align-items:center;justify-content:space-between;min-height:24px}
+.ap{display:flex;gap:7px;align-items:center;font-size:12px;color:var(--sub);font-weight:600}
+.ap i{width:11px;height:11px;border-radius:50%;background:var(--accent);display:inline-block;box-shadow:0 0 0 3px var(--accent-soft)}
+.ap i.used{background:#d8d1c8;box-shadow:0 0 0 3px #eee9e2}
+.section-label{font-size:12px;font-weight:800;color:#82786f;margin:2px 3px -4px;letter-spacing:.02em}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.act{background:var(--card);border-radius:19px;padding:14px;text-align:left;display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-height:126px;border:1px solid rgba(90,70,49,.09);box-shadow:0 7px 17px rgba(61,48,34,.04);transition:transform .14s,border-color .14s,box-shadow .14s;touch-action:manipulation}
+.act:active{transform:scale(.975);border-color:var(--accent);box-shadow:0 5px 15px color-mix(in srgb,var(--accent) 13%,transparent)}
+.act[disabled]{opacity:.43;box-shadow:none}
+.act .ic{font-size:25px;line-height:1.1;margin-bottom:2px}
+.act .nm{font-weight:750;font-size:14px;letter-spacing:-.25px}
+.act .fx{font-size:11px;color:var(--sub);line-height:1.45}
+.endbtn{margin-top:2px}
+
+.offer{display:flex;flex-direction:column;gap:10px}
+.offer .otop{display:flex;align-items:center;gap:10px}
+.dot{width:12px;height:12px;border-radius:50%;flex:none;box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 12%,white)}
+.offer .oname{font-weight:800;font-size:16px;letter-spacing:-.3px}
+.offer .operk{font-size:12px;color:var(--sub);line-height:1.55}
+.offer .orank{font-size:13px;font-weight:650}
+
+.stat{display:flex;align-items:center;gap:10px;margin:11px 0;font-size:13px}
+.stat span{width:72px;color:var(--sub);font-weight:600}
+.stat .track{flex:1;height:8px;background:#eee9e2;border-radius:99px;overflow:hidden}
+.stat .fill{height:100%;background:linear-gradient(90deg,color-mix(in srgb,var(--accent) 70%,white),var(--accent));border-radius:99px}
+.stat b{width:28px;text-align:right;font-size:12px}
+.hist{font-size:12px;line-height:1.55;max-height:280px;overflow:auto}
+.hist div{padding:9px 0;border-bottom:1px solid var(--line)}
+.hist small{color:var(--sub);margin-right:6px;font-size:10px}
+
+/* ---------- nav ---------- */
+nav{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:480px;z-index:6;background:rgba(255,253,249,.96);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-top:1px solid rgba(120,99,76,.14);display:grid;grid-template-columns:repeat(4,1fr);padding:6px 8px calc(7px + var(--safe-b));box-shadow:0 -8px 24px rgba(47,37,26,.045)}
+nav button{min-height:53px;padding:5px 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:10px;color:#8f867d;border-radius:15px;transition:background .15s,color .15s}
+nav button .ni{font-size:21px;line-height:1.1}
+nav button.on{color:var(--accent);font-weight:800;background:var(--accent-soft)}
+
+/* ---------- sheet / modal ---------- */
+#sheetWrap{position:fixed;inset:0;z-index:20;background:rgba(34,29,25,.48);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);display:none;align-items:flex-end;justify-content:center}
+#sheetWrap.show{display:flex}
+#sheet{width:100%;max-width:480px;background:var(--card);border:1px solid rgba(255,255,255,.65);border-bottom:0;border-radius:27px 27px 0 0;padding:13px 20px calc(22px + var(--safe-b));animation:up .25s cubic-bezier(.2,.75,.25,1);max-height:88dvh;overflow:auto;box-shadow:0 -14px 45px rgba(31,25,19,.16)}
+#sheet:before{content:"";display:block;width:38px;height:4px;border-radius:99px;background:#ded7ce;margin:0 auto 15px}
+@keyframes up{from{transform:translateY(42px);opacity:.7}to{transform:none;opacity:1}}
+#sheet .sic{font-size:42px;text-align:center;line-height:1.2}
+#sheet h2{text-align:center;margin:7px 0 10px;font-size:21px;letter-spacing:-.5px}
+#sheet .sbody{color:#5e554d;line-height:1.65;font-size:14px;margin-bottom:18px}
+#sheet .sbody table{width:100%;border-collapse:collapse;font-size:13px}
+#sheet .sbody td{padding:9px 0;border-bottom:1px solid var(--line)}
+#sheet .sbody td:last-child{text-align:right;font-weight:750;color:var(--ink)}
+#sheet .sbtns{display:flex;flex-direction:column;gap:9px}
+
+#toast{position:fixed;left:50%;bottom:calc(96px + var(--safe-b));transform:translateX(-50%);z-index:30;display:flex;flex-direction:column;gap:7px;align-items:center;pointer-events:none;width:90%;max-width:420px}
+.t{background:rgba(40,34,30,.94);color:#fff;font-size:12px;font-weight:600;padding:11px 16px;border-radius:99px;box-shadow:0 7px 20px rgba(30,24,20,.2);animation:tin .2s ease;text-align:center}
+@keyframes tin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.confetti{position:fixed;top:-10px;width:9px;height:14px;z-index:40;pointer-events:none;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(105dvh) rotate(720deg)}}
+@media(max-width:360px){#start{padding-left:18px;padding-right:18px}main{padding-left:12px;padding-right:12px}.act{padding:12px;min-height:120px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <section id="start">
+    <div style="font-size:52px">💄</div>
+    <h1>뷰티 커리어 타이쿤</h1>
+    <p class="lead">올리브영 매장 파트타이머로 시작해 회장까지.<br>힘들면 무신사 뷰티, 시코르, 외국계 세포라로 이직도 가능해요.</p>
+    <div class="ladder">
+      <div><b>🧴</b>뷰티 어드바이저 → 스태프 → 부점장</div>
+      <div><b>🏪</b>점장 → 지역 SV</div>
+      <div><b>🏢</b>본사 MD → 본부장</div>
+      <div><b>👑</b>대표이사 → 회장</div>
+    </div>
+    <input id="nameInput" maxlength="8" placeholder="이름을 입력하세요" autocomplete="off">
+    <button class="btn accent" id="startBtn">입사하기</button>
+    <button class="btn ghost" id="continueBtn" style="display:none">이어하기</button>
+    <p class="disclaimer">팬이 만든 가상 게임입니다. 실제 회사·인물과 관계없으며<br>직급·연봉·사건은 모두 지어낸 설정이에요.</p>
+  </section>
+
+  <section id="game">
+    <header>
+      <div class="hrow">
+        <div class="avatar" id="avatar">🙂</div>
+        <div class="who">
+          <span class="co" id="coChip">올리브영</span>
+          <div class="title" id="titleTxt">뷰티 어드바이저</div>
+        </div>
+        <div class="money"><span id="dateTxt">2027.01 · 23세</span><b id="moneyTxt">300만</b></div>
+      </div>
+      <div class="bars">
+        <div class="bar st">체력 <span id="stTxt">100</span><div class="track"><div class="fill" id="stFill"></div></div></div>
+        <div class="bar sr">스트레스 <span id="srTxt">0</span><div class="track"><div class="fill" id="srFill"></div></div></div>
+      </div>
+    </header>
+    <main id="main"></main>
+    <nav id="nav">
+      <button data-tab="work" class="on"><span class="ni">💼</span>근무</button>
+      <button data-tab="grow"><span class="ni">🌱</span>자기계발</button>
+      <button data-tab="move"><span class="ni">🚪</span>이직</button>
+      <button data-tab="me"><span class="ni">📋</span>내 정보</button>
+    </nav>
+  </section>
+</div>
+
+<div id="sheetWrap"><div id="sheet"></div></div>
+<div id="toast"></div>
+
+<script>
+/* ================= 데이터 ================= */
+const CO = {
+  oy:{name:'올리브영', color:'#4caf50', soft:'#e8f5e9',
+      titles:['뷰티 어드바이저(파트)','정직원 스태프','부점장','점장','지역 SV','본사 MD','상품본부장','대표이사','회장'],
+      payMul:1, perfMul:1, stressMul:1, req:null, sale:'올영세일',
+      perk:'국내 1위 H&B. 매장이 많아 승진 길이 넓고 무난해요.'},
+  ms:{name:'무신사 뷰티', color:'#2b2d42', soft:'#e7e8ee',
+      titles:['뷰티 크루(계약직)','뷰티 매니저','카테고리 어시','카테고리 MD','시니어 MD','뷰티 팀장','뷰티 사업부장','대표','이사회 의장'],
+      payMul:1.05, perfMul:1.15, stressMul:1.2, req:'trend', sale:'뷰티 페스타',
+      perk:'성과 +15%, 스트레스 +20%. 트렌드 감각이 있어야 올라가요.'},
+  sc:{name:'시코르', color:'#e75480', soft:'#fde8ef',
+      titles:['뷰티 컨설턴트','시니어 컨설턴트','부매니저','매장 매니저','지역 팀장','브랜드 MD','사업부장','대표','그룹 회장'],
+      payMul:1, perfMul:1.05, stressMul:.95, req:'net', sale:'시코르 위크',
+      perk:'백화점 프리미엄 편집숍. 인맥이 특히 중요해요.'},
+  sp:{name:'세포라 (외국계)', color:'#b8860b', soft:'#f7efdc',
+      titles:['Beauty Advisor','Senior Advisor','Asst. Store Manager','Store Manager','District Manager','Country Director','APAC VP','Global President','Global CEO'],
+      payMul:1.3, perfMul:1, stressMul:1.05, req:'eng', sale:'세포라 세일 이벤트',
+      perk:'연봉 +30%, 최종 직급은 글로벌 CEO. 영어가 필수예요.'}
+};
+const STAT = {know:'뷰티 지식', trend:'트렌드', lead:'리더십', net:'인맥', eng:'영어'};
+const PAY = [180,240,300,380,480,650,950,1600,3000];        // 월급(만원)
+const MIN_MONTHS = [0,3,6,8,10,12,15,18,24];                   // 해당 직급까지 최소 근속
+const REQ_BASE = [null,{},{know:20},{know:30,lead:15},{lead:30,net:20},{know:50,net:35},{lead:55,net:50},{know:60,lead:70,net:65},{know:75,lead:85,net:85}];
+const REQ_EXTRA = {eng:[0,0,25,35,45,60,70,85,95], trend:[0,0,20,30,40,55,65,75,85], net:[0,0,0,10,10,10,10,10,5]};
+const need = lv => 120 + lv*70 + lv*lv*30;
+const TIER = lv => lv<=2?'store':lv<=4?'mgr':lv<=6?'hq':'exec';
+const TIER_NAME = {store:'매장 업무', mgr:'매장 관리', hq:'본사 업무', exec:'경영'};
+const AVATAR = ['🙂','😊','😎','🧑‍💼','🧑‍💼','👩‍💻','🕴️','🤵','👑'];
+
+function reqFor(co, lv){
+  const r = {...REQ_BASE[lv]}; const k = CO[co].req;
+  if(k){ const add = REQ_EXTRA[k][lv]; if(add){ r[k] = k==='net' ? (r[k]||0)+add : Math.max(r[k]||0, add); } }
+  return r;
+}
+
+const ACTIONS = [
+  // 매장 업무
+  {id:'floor', tier:'store', ic:'🛍️', nm:'매장 근무', st:-15, sr:6, perf:22, ps:'know', d:'성과↑ 체력↓'},
+  {id:'consult', tier:'store', ic:'💬', nm:'피부 상담', st:-12, sr:8, perf:15, ps:'know', g:{know:2,trend:1}, d:'성과·지식↑'},
+  {id:'vmd', tier:'store', ic:'🧴', nm:'진열·VMD 정리', st:-10, sr:4, perf:13, ps:'trend', g:{trend:2}, d:'성과·트렌드↑'},
+  {id:'help', tier:'store', ic:'🤝', nm:'동료 도와주기', st:-10, sr:3, perf:8, g:{lead:2,net:1}, d:'리더십·인맥↑'},
+  // 매장 관리
+  {id:'coach', tier:'mgr', ic:'🧑‍🏫', nm:'직원 코칭', st:-10, sr:6, perf:16, ps:'lead', g:{lead:4}, d:'리더십↑ 성과↑'},
+  {id:'sales', tier:'mgr', ic:'📈', nm:'매출 전략 회의', st:-12, sr:9, perf:26, ps:'know', g:{know:1}, d:'성과 크게↑'},
+  {id:'visit', tier:'mgr', ic:'🚗', nm:'다른 매장 지원', st:-14, sr:5, perf:14, g:{lead:2,net:3}, d:'인맥·리더십↑'},
+  {id:'shift', tier:'mgr', ic:'🗂️', nm:'근무표 짜기', st:-6, sr:7, perf:12, ps:'lead', g:{lead:2}, d:'무난한 성과'},
+  // 본사
+  {id:'brand', tier:'hq', ic:'🤝', nm:'신규 브랜드 입점 협상', st:-12, sr:10, perf:28, ps:'net', g:{net:3}, d:'성과·인맥↑'},
+  {id:'event', tier:'hq', ic:'🗓️', nm:'시즌 행사 기획', st:-15, sr:12, perf:32, ps:'trend', g:{trend:2}, d:'성과 크게↑'},
+  {id:'report', tier:'hq', ic:'📊', nm:'임원 보고', st:-8, sr:11, perf:22, ps:'lead', g:{lead:3}, d:'리더십↑'},
+  {id:'pb', tier:'hq', ic:'🧪', nm:'PB 상품 개발', st:-12, sr:9, perf:24, ps:'know', g:{know:3}, d:'지식·성과↑'},
+  // 경영
+  {id:'mna', tier:'exec', ic:'🏢', nm:'인수합병 검토', st:-12, sr:14, perf:36, ps:'net', g:{net:3}, d:'성과 매우↑'},
+  {id:'global', tier:'exec', ic:'🌏', nm:'해외 진출 추진', st:-14, sr:12, perf:34, ps:'eng', g:{eng:2}, d:'영어 높을수록 유리'},
+  {id:'board', tier:'exec', ic:'🗳️', nm:'이사회 설득', st:-8, sr:12, perf:24, ps:'lead', g:{lead:3,net:3}, d:'리더십·인맥↑'},
+  {id:'esg', tier:'exec', ic:'🌱', nm:'사회공헌 캠페인', st:-8, sr:-2, perf:18, rep:4, d:'평판↑ 마음 편함'},
+  // 자기계발
+  {id:'study', tier:'grow', ic:'📚', nm:'신상 공부', st:-6, sr:3, g:{know:4}, d:'뷰티 지식 +4'},
+  {id:'sns', tier:'grow', ic:'📱', nm:'트렌드 서칭', st:-4, sr:-2, g:{trend:4}, d:'트렌드 +4'},
+  {id:'eng', tier:'grow', ic:'🇺🇸', nm:'영어 학원', st:-6, sr:4, money:-20, g:{eng:5}, d:'영어 +5 · 20만'},
+  {id:'net', tier:'grow', ic:'🍻', nm:'회식·네트워킹', st:-8, sr:-5, money:-15, g:{net:4}, d:'인맥 +4 · 15만'},
+  {id:'lead', tier:'grow', ic:'🎓', nm:'리더십 교육', st:-5, sr:2, money:-30, g:{lead:4}, d:'리더십 +4 · 30만', minLv:2},
+  {id:'mba', tier:'grow', ic:'🏛️', nm:'야간 MBA', st:-12, sr:8, money:-120, g:{know:3,lead:4,net:3,eng:2}, d:'여러 능력↑ · 120만', minLv:4},
+  {id:'rest', tier:'grow', ic:'🛌', nm:'푹 쉬기', st:35, sr:-20, d:'체력 +35 스트레스 −20'},
+  {id:'trip', tier:'grow', ic:'✈️', nm:'여행 가기', st:50, sr:-40, money:-150, d:'스트레스 −40 · 150만'}
+];
+
+/* ================= 상태 ================= */
+const SAVE_KEY = 'beautyCareerV1';
+let S = null;
+let tab = 'work';
+
+function newGame(name){
+  return {name, age:23, y:2027, m:1, co:'oy', lv:0, prog:0, mir:0, total:0, ap:3,
+    stamina:100, stress:10, money:200,
+    stats:{know:5, trend:5, lead:0, net:3, eng:5},
+    rep:{oy:55, ms:50, sc:50, sp:50}, lastSwitch:-99, companies:['oy'], best:0,
+    hist:[], ended:false};
+}
+function save(){ localStorage.setItem(SAVE_KEY, JSON.stringify(S)); }
+function load(){ try{ return JSON.parse(localStorage.getItem(SAVE_KEY)); }catch(e){ return null; } }
+const clamp = (v,a=0,b=100)=>Math.max(a,Math.min(b,v));
+const ym = () => `${S.y}.${String(S.m).padStart(2,'0')}`;
+const title = (co=S.co, lv=S.lv) => CO[co].titles[lv];
+const fmtMoney = v => { const n=Math.round(v); return Math.abs(n)>=10000 ? (n/10000).toFixed(1).replace('.0','')+'억' : n.toLocaleString()+'만'; };
+function addHist(t){ S.hist.unshift({ym:ym(), t}); if(S.hist.length>80) S.hist.pop(); }
+const meets = r => Object.entries(r).every(([k,v]) => S.stats[k] >= v);
+
+/* ================= 화면 ================= */
+const $ = id => document.getElementById(id);
+
+function applyTheme(){
+  const c = CO[S.co];
+  document.documentElement.style.setProperty('--accent', c.color);
+  document.documentElement.style.setProperty('--accent-soft', c.soft);
+}
+
+function renderHeader(){
+  $('coChip').textContent = CO[S.co].name;
+  $('titleTxt').textContent = `${S.name} · ${title()}`;
+  $('avatar').textContent = AVATAR[S.lv];
+  $('dateTxt').textContent = `${ym()} · ${S.age}세`;
+  $('moneyTxt').textContent = fmtMoney(S.money);
+  $('moneyTxt').style.color = S.money<0 ? 'var(--bad)' : '';
+  $('stTxt').textContent = Math.round(S.stamina);
+  $('srTxt').textContent = Math.round(S.stress);
+  $('stFill').style.width = S.stamina+'%';
+  $('srFill').style.width = S.stress+'%';
+}
+
+function promoCard(){
+  if(S.lv>=8) return `<div class="card promo"><h3>👑 최고 직급 달성</h3><div class="chips"><span class="chip ok">${title()}</span></div></div>`;
+  const n = need(S.lv), next = S.lv+1, r = reqFor(S.co,next), mm = MIN_MONTHS[next];
+  const pct = Math.min(100, S.prog/n*100);
+  let chips = `<span class="chip ${S.prog>=n?'ok':''}">성과 ${Math.floor(S.prog)}/${n}</span>`;
+  chips += `<span class="chip ${S.mir>=mm?'ok':''}">근속 ${S.mir}/${mm}개월</span>`;
+  for(const [k,v] of Object.entries(r)) chips += `<span class="chip ${S.stats[k]>=v?'ok':'no'}">${STAT[k]} ${S.stats[k]}/${v}</span>`;
+  return `<div class="card promo">
+    <div class="ptop"><span>다음 승진</span><b>${title(S.co,next)}</b></div>
+    <div class="track"><div class="fill" style="width:${pct}%"></div></div>
+    <div class="chips">${chips}</div></div>`;
+}
+
+function fxText(a){
+  const parts = [];
+  if(a.perf) parts.push(`성과 +${a.perf}`);
+  if(a.g) for(const [k,v] of Object.entries(a.g)) parts.push(`${STAT[k]} +${v}`);
+  if(a.st) parts.push(`체력 ${a.st>0?'+':''}${a.st}`);
+  if(a.sr) parts.push(`스트레스 ${a.sr>0?'+':''}${a.sr}`);
+  if(a.money) parts.push(`${fmtMoney(-a.money)} 지출`);
+  if(a.rep) parts.push(`평판 +${a.rep}`);
+  return parts.join(' · ');
+}
+function actBtn(a){
+  const dis = S.ap<=0 || (a.money && S.money < -a.money);
+  return `<button class="act" data-act="${a.id}" ${dis?'disabled':''}>
+    <span class="ic">${a.ic}</span><span class="nm">${a.nm}</span><span class="fx">${fxText(a)}</span></button>`;
+}
+function apRow(){
+  let dots=''; for(let i=0;i<3;i++) dots += `<i class="${i<3-S.ap?'used':''}"></i>`;
+  return `<div class="aprow"><div class="ap">이번 달 행동 ${dots}</div><div class="ap">${S.ap}회 남음</div></div>`;
+}
+function endBtn(){
+  return `<button class="btn ${S.ap===0?'accent':'ghost'} endbtn" id="endMonth">${S.ap===0?'이번 달 마감하기 →':'남은 행동 건너뛰고 마감'}</button>`;
+}
+
+function renderWork(){
+  const t = TIER(S.lv);
+  const acts = ACTIONS.filter(a=>a.tier===t);
+  return promoCard() + apRow() +
+    `<div class="section-label">${TIER_NAME[t]}</div><div class="grid">${acts.map(actBtn).join('')}</div>` + endBtn();
+}
+function renderGrow(){
+  const acts = ACTIONS.filter(a=>a.tier==='grow' && (a.minLv||0)<=S.lv);
+  return apRow() + `<div class="section-label">자기계발 · 휴식</div><div class="grid">${acts.map(actBtn).join('')}</div>` + endBtn();
+}
+
+function offerFor(c){
+  if(S.rep[c] < 30) return {lv:-1, why:'평판이 낮아 서류에서 떨어져요'};
+  for(let L=S.lv; L>=0; L--){
+    if(L===0 || meets(reqFor(c,L))) {
+      let why = '';
+      if(L<S.lv){ const r=reqFor(c,S.lv); why = Object.entries(r).filter(([k,v])=>S.stats[k]<v).map(([k,v])=>`${STAT[k]} ${v}`).join(', ')+' 있으면 같은 직급 가능'; }
+      return {lv:L, why};
+    }
+  }
+  return {lv:0, why:''};
+}
+function renderMove(){
+  const cool = 6 - (S.total - S.lastSwitch);
+  let h = `<div class="card"><h3>🚪 이직 시장</h3><div style="font-size:13px;color:var(--sub);line-height:1.6">
+    능력치에 맞는 직급으로 제안이 와요. 옮기면 승진 성과는 0부터 다시 쌓지만 스트레스는 줄어들어요.
+    ${cool>0?`<br><b style="color:var(--bad)">이직한 지 얼마 안 됐어요. ${cool}개월 뒤 가능.</b>`:''}</div></div>`;
+  for(const c of Object.keys(CO)){
+    if(c===S.co) continue;
+    const o = offerFor(c);
+    h += `<div class="card offer">
+      <div class="otop"><span class="dot" style="background:${CO[c].color}"></span><span class="oname">${CO[c].name}</span>
+        <span class="chip" style="margin-left:auto">평판 ${S.rep[c]}</span></div>
+      <div class="operk">${CO[c].perk}</div>
+      ${o.lv<0?`<div class="orank" style="color:var(--bad)">${o.why}</div>`:
+      `<div class="orank">제안 직급: <b>${title(c,o.lv)}</b> · 월 ${fmtMoney(PAY[o.lv]*CO[c].payMul)}</div>
+       ${o.why?`<div class="operk">💡 ${o.why}</div>`:''}
+       <button class="btn" style="background:${CO[c].color}" data-move="${c}" ${cool>0?'disabled':''}>이 회사로 이직</button>`}
+    </div>`;
+  }
+  return h;
+}
+function renderMe(){
+  let st = ''; for(const [k,n] of Object.entries(STAT)) st += `<div class="stat"><span>${n}</span><div class="track"><div class="fill" style="width:${S.stats[k]}%"></div></div><b>${S.stats[k]}</b></div>`;
+  const salary = PAY[S.lv]*CO[S.co].payMul;
+  return `<div class="card"><h3>📊 능력치</h3>${st}</div>
+    <div class="card"><h3>💰 지갑</h3><div class="stat"><span>월급</span><b style="width:auto;margin-left:auto">${fmtMoney(salary)}</b></div>
+      <div class="stat"><span>생활비</span><b style="width:auto;margin-left:auto">${fmtMoney(living())}</b></div>
+      <div class="stat"><span>근무 기간</span><b style="width:auto;margin-left:auto">${Math.floor(S.total/12)}년 ${S.total%12}개월</b></div></div>
+    <div class="card"><h3>📜 커리어 기록</h3><div class="hist">${S.hist.map(h=>`<div><small>${h.ym}</small>${h.t}</div>`).join('')||'<div>아직 기록이 없어요</div>'}</div></div>
+    <button class="btn ghost" id="resetBtn">처음부터 다시 하기</button>`;
+}
+
+function render(){
+  applyTheme(); renderHeader();
+  const m = $('main');
+  m.innerHTML = tab==='work'?renderWork():tab==='grow'?renderGrow():tab==='move'?renderMove():renderMe();
+  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on', b.dataset.tab===tab));
+  save();
+}
+
+/* ================= 토스트 / 시트 ================= */
+function toast(msg){
+  const el = document.createElement('div'); el.className='t'; el.textContent=msg;
+  $('toast').appendChild(el); setTimeout(()=>el.remove(), 1900);
+  while($('toast').children.length>3) $('toast').firstChild.remove();
+}
+const queue = [];
+function sheet(spec){ queue.push(spec); if(queue.length===1) showSheet(); }
+function showSheet(){
+  const s = queue[0]; if(!s){ $('sheetWrap').classList.remove('show'); return; }
+  $('sheet').innerHTML = `<div class="sic">${s.ic||''}</div><h2>${s.title}</h2><div class="sbody">${s.body||''}</div>
+    <div class="sbtns">${s.btns.map((b,i)=>`<button class="btn ${b.cls||''}" data-i="${i}">${b.label}</button>`).join('')}</div>`;
+  $('sheetWrap').classList.add('show');
+  $('sheet').querySelectorAll('button').forEach(btn=>btn.onclick=()=>{
+    const b = s.btns[+btn.dataset.i]; queue.shift();
+    const msg = b.fn ? b.fn() : null;
+    if(msg) toast(msg);
+    render(); showSheet();
+  });
+}
+function confetti(){
+  const colors=['#4caf50','#e75480','#f0a020','#3d7bff','#b8860b'];
+  for(let i=0;i<40;i++){
+    const c=document.createElement('div'); c.className='confetti';
+    c.style.left=Math.random()*100+'vw'; c.style.background=colors[i%colors.length];
+    c.style.animationDuration=(1.4+Math.random()*1.4)+'s'; c.style.animationDelay=(Math.random()*.4)+'s';
+    document.body.appendChild(c); setTimeout(()=>c.remove(),3400);
+  }
+  if(navigator.vibrate) navigator.vibrate([60,40,120]);
+}
+
+/* ================= 행동 ================= */
+function gainStat(k, g){
+  const cur = S.stats[k];
+  const real = Math.max(1, Math.round(g*(1-cur/160)));
+  S.stats[k] = clamp(cur+real);
+  return real;
+}
+function doAction(id){
+  const a = ACTIONS.find(x=>x.id===id);
+  if(S.ap<=0) return toast('이번 달 행동을 다 썼어요. 마감하세요');
+  if(a.money && S.money < -a.money) return toast('돈이 부족해요');
+  if(a.st<0 && S.stamina < 8) return toast('체력이 바닥이에요. 먼저 쉬세요 🛌');
+  S.ap--;
+  const c = CO[S.co], out = [];
+  if(a.perf){
+    let p = a.perf * c.perfMul * (1 + (a.ps ? S.stats[a.ps] : 0)/200);
+    if(S.stamina < 30) p *= .6;
+    if(S.stress > 80) p *= .7;
+    p = Math.round(p); S.prog += p; out.push(`성과 +${p}`);
+  }
+  if(a.g) for(const [k,v] of Object.entries(a.g)) out.push(`${STAT[k]} +${gainStat(k,v)}`);
+  S.stamina = clamp(S.stamina + (a.st||0));
+  if(a.sr) S.stress = clamp(S.stress + (a.sr>0 ? a.sr*c.stressMul : a.sr));
+  if(a.money) S.money += a.money;
+  if(a.rep) S.rep[S.co] = clamp(S.rep[S.co]+a.rep);
+  if(S.stamina<30 && a.perf) out.push('지쳐서 효율↓');
+  toast(`${a.ic} ${out.join(' · ') || a.nm}`);
+  render();
+  if(S.ap===0) setTimeout(()=>{ const b=$('endMonth'); if(b) b.scrollIntoView({behavior:'smooth',block:'center'}); },50);
+}
+const living = () => 90 + S.lv*25;
+
+/* ================= 월말 ================= */
+function endMonth(){
+  const c = CO[S.co];
+  const salary = Math.round(PAY[S.lv]*c.payMul), live = living();
+  S.money += salary - live;
+  S.stamina = clamp(S.stamina + 25);
+  S.stress = clamp(S.stress - 6 + (S.money<0?6:0));
+  S.mir++; S.total++; S.ap = 3;
+  S.rep[S.co] = clamp(S.rep[S.co]+1);
+  S.m++; if(S.m>12){ S.m=1; S.y++; S.age++; }
+  sheet({ic:'🗓️', title:`${S.y}년 ${S.m}월 시작`, body:`<table>
+    <tr><td>월급</td><td>+${fmtMoney(salary)}</td></tr>
+    <tr><td>생활비</td><td>−${fmtMoney(live)}</td></tr>
+    <tr><td>잔고</td><td>${fmtMoney(S.money)}</td></tr></table>
+    ${S.money<0?'<p style="color:var(--bad)">통장이 마이너스예요. 스트레스가 더 쌓여요.</p>':''}`,
+    btns:[{label:'확인', cls:'accent'}]});
+
+  if(S.stress >= 100){
+    S.stress = 45; S.prog = Math.floor(S.prog*.5); S.stamina = 70;
+    S.m += 2; if(S.m>12){ S.m-=12; S.y++; S.age++; } S.total += 2;
+    addHist('번아웃으로 2개월 휴직');
+    sheet({ic:'🥀', title:'번아웃이 왔어요', body:'2개월 동안 휴직했어요. 쌓아둔 승진 성과가 절반으로 줄었어요.<br>스트레스 관리도 실력이에요.', btns:[{label:'다시 힘내기'}]});
+  } else if(Math.random() < .6){
+    pickEvent();
+  }
+  checkPromotion();
+  if(S.age >= 60 && !S.ended) ending('retire');
+  render();
+}
+
+function checkPromotion(){
+  if(S.lv>=8) return;
+  const next = S.lv+1;
+  if(S.prog < need(S.lv) || S.mir < MIN_MONTHS[next] || !meets(reqFor(S.co,next))) return;
+  if(next===8){
+    const chance = .45 + S.rep[S.co]/200;
+    if(Math.random() > chance){
+      S.prog = Math.floor(need(S.lv)*.7);
+      addHist('이사회 투표에서 근소하게 밀림');
+      sheet({ic:'🗳️', title:'이사회 투표 부결', body:`아깝게 표가 모자랐어요. 평판(${S.rep[S.co]})을 더 올리면 확률이 올라가요.`, btns:[{label:'다음 기회에'}]});
+      return;
+    }
+  }
+  promote(next);
+}
+function promote(next){
+  const old = title();
+  S.lv = next; S.prog = 0; S.mir = 0; S.best = Math.max(S.best, next);
+  addHist(`${CO[S.co].name} ${title()} 승진`);
+  sheet({ic:'🎉', title:'승진했어요!', body:`<p style="text-align:center">${old}<br>⬇️<br><b style="font-size:18px">${title()}</b></p>
+    <p style="text-align:center;color:var(--sub)">월급 ${fmtMoney(PAY[next]*CO[S.co].payMul)}${next===3||next===5||next===7?' · 새 업무가 열렸어요':''}</p>`,
+    btns:[{label:'좋아요!', cls:'accent'}]});
+  setTimeout(confetti, 300);
+  if(next===8) ending('top');
+}
+
+function switchCo(c, lv, how){
+  const prev = S.co;
+  if(S.mir < 6) S.rep[prev] = clamp(S.rep[prev]-8);
+  S.co = c; S.lv = lv; S.prog = 0; S.mir = 0; S.lastSwitch = S.total;
+  S.stress = clamp(S.stress-15);
+  if(!S.companies.includes(c)) S.companies.push(c);
+  S.best = Math.max(S.best, lv);
+  addHist(`${CO[prev].name} → ${CO[c].name} ${title()} ${how||'이직'}`);
+  tab = 'work';
+  setTimeout(confetti, 200);
+  if(lv===8 && !S.ended) ending('top');
+  return `${CO[c].name}(으)로 이직했어요!`;
+}
+
+/* ================= 이벤트 ================= */
+const EVENTS = [
+  {min:0,max:4, ic:'😤', t:'진상 고객 등장', b:'쓰던 화장품을 반 넘게 쓰고 환불해 달래요.',
+    c:[{l:'끝까지 웃으며 응대', f:()=>{S.stress=clamp(S.stress+12);S.prog+=12;S.rep[S.co]=clamp(S.rep[S.co]+2);return '칭찬 후기가 올라왔어요 (성과 +12)';}},
+       {l:'규정대로 정중히 거절', f:()=>{S.stress=clamp(S.stress+4);return '깔끔하게 마무리했어요';}}]},
+  {min:0,max:6, ic:'🔥', t:()=>`${CO[S.co].sale} 대란`, b:'오픈런 줄이 매장 밖까지 섰어요. 품절 문의 폭주!',
+    c:[{l:'야근 각오하고 풀가동', f:()=>{S.prog+=35;S.stamina=clamp(S.stamina-25);S.stress=clamp(S.stress+15);return '역대 매출 경신! 성과 +35';}},
+       {l:'할 만큼만 한다', f:()=>{S.prog+=12;return '무난하게 넘겼어요 (성과 +12)';}}]},
+  {min:0,max:5, ic:'🤳', t:'인플루언서 방문', b:'구독자 80만 뷰티 유튜버가 매장에 왔어요.',
+    c:[{l:'신상 추천해 주기', f:()=>{const g=gainStat('trend',4);S.prog+=15;return `영상에 나왔어요! 트렌드 +${g}`;}},
+       {l:'평소처럼 응대', f:()=>{S.prog+=5;return '조용히 지나갔어요';}}]},
+  {min:0,max:8, ic:'💸', t:'성과급 지급', b:'회사 실적이 좋아서 성과급이 나왔어요.',
+    c:[{l:'받기', f:()=>{const v=Math.round(PAY[S.lv]*CO[S.co].payMul*.8);S.money+=v;return `+${fmtMoney(v)}`;}}]},
+  {min:0,max:4, ic:'🥲', t:'동기가 퇴사했어요', b:'같이 입사한 동기가 그만뒀어요. 일이 몰려요.',
+    c:[{l:'빈자리까지 맡는다', f:()=>{S.prog+=18;S.stress=clamp(S.stress+14);gainStat('lead',2);return '성과 +18, 많이 힘들어요';}},
+       {l:'점장님께 충원 요청', f:()=>{S.stress=clamp(S.stress+5);return '다음 달 신입이 온대요';}}]},
+  {min:0,max:6, ic:'🎥', t:'뷰티 유튜브 제안', b:'"현직 뷰티 직원" 콘텐츠를 찍자는 연락이 왔어요.',
+    c:[{l:'찍는다', f:()=>{S.money+=60;gainStat('trend',3);S.rep[S.co]=clamp(S.rep[S.co]-3);return '+60만, 회사는 좀 불편해해요';}},
+       {l:'정중히 거절', f:()=>{S.rep[S.co]=clamp(S.rep[S.co]+2);return '회사 평판 +2';}}]},
+  {min:3,max:6, ic:'🔍', t:'본사 감사', b:'갑자기 재고 감사가 나왔어요.',
+    c:[{l:'밤새 재고 맞추기', f:()=>{S.stamina=clamp(S.stamina-20);S.prog+=20;return '완벽 통과! 성과 +20';}},
+       {l:'있는 그대로 보여주기', f:()=>{if(Math.random()<.5){S.prog=Math.max(0,S.prog-15);return '지적 받았어요 (성과 −15)';}return '무사 통과';}}]},
+  {min:3,max:6, ic:'🙇', t:'팀원 실수', b:'팀원이 발주를 10배로 넣었어요.',
+    c:[{l:'내가 책임지고 감싸기', f:()=>{gainStat('lead',4);S.stress=clamp(S.stress+10);return '팀원들이 감동했어요 (리더십↑)';}},
+       {l:'원칙대로 보고', f:()=>{S.prog+=6;S.rep[S.co]=clamp(S.rep[S.co]-1);return '일은 정리됐지만 분위기가…';}}]},
+  {min:3,max:7, ic:'🏬', t:'경쟁사 바로 옆 오픈', b:'길 건너에 경쟁 매장이 크게 생겼어요.',
+    c:[{l:'맞불 프로모션', f:()=>{S.prog+=22;S.stress=clamp(S.stress+10);return '손님을 지켰어요 (성과 +22)';}},
+       {l:'단골 관리에 집중', f:()=>{gainStat('net',3);S.prog+=10;return '단골이 더 끈끈해졌어요';}}]},
+  {min:5,max:8, ic:'✍️', t:'해외 브랜드 독점 계약', b:'유럽 니치 향수 브랜드가 한국 독점을 제안했어요. 회의는 영어로.',
+    c:[{l:'직접 협상한다', f:()=>{if(S.stats.eng>=50){S.prog+=40;return '계약 성사! 성과 +40';} S.stress=clamp(S.stress+15);return '영어가 부족해 놓쳤어요… (영어 50 필요)';}},
+       {l:'통역 붙여서 진행', f:()=>{S.prog+=15;return '무난하게 계약 (성과 +15)';}}]},
+  {min:6,max:8, ic:'📰', t:'언론 인터뷰', b:'경제지에서 "K-뷰티 유통의 미래" 인터뷰 요청이 왔어요.',
+    c:[{l:'응한다', f:()=>{S.rep[S.co]=clamp(S.rep[S.co]+6);gainStat('net',3);return '평판 +6';}},
+       {l:'실무가 바빠 거절', f:()=>{S.prog+=10;return '성과 +10';}}]},
+  {min:7,max:8, ic:'🧾', t:'주주총회', b:'주가가 떨어져 주주들이 화가 났어요.',
+    c:[{l:'정면 돌파 발표', f:()=>{if(S.stats.lead>=75){S.rep[S.co]=clamp(S.rep[S.co]+8);return '기립박수! 평판 +8';}S.rep[S.co]=clamp(S.rep[S.co]-6);return '설득 실패… 평판 −6';}},
+       {l:'배당을 늘린다', f:()=>{S.prog=Math.max(0,S.prog-20);S.rep[S.co]=clamp(S.rep[S.co]+3);return '주주는 진정, 성과 −20';}}]},
+  {min:0,max:8, ic:'🩺', t:'건강검진 결과', b:'"스트레스 수치가 높아요. 쉬셔야 합니다."', cond:()=>S.stress>65,
+    c:[{l:'연차 쓰고 쉰다', f:()=>{S.stress=clamp(S.stress-30);S.stamina=clamp(S.stamina+30);S.ap=Math.max(0,S.ap-1);return '다음 달 행동 1회 줄고, 푹 쉬었어요';}},
+       {l:'괜찮아, 버틴다', f:()=>{S.stress=clamp(S.stress+5);return '몸이 무거워요…';}}]},
+  {min:2,max:7, ic:'📞', t:'헤드헌터의 전화', headhunt:true}
+];
+
+function pickEvent(){
+  const pool = EVENTS.filter(e=>S.lv>=e.min && S.lv<=e.max && (!e.cond||e.cond()));
+  const e = pool[Math.floor(Math.random()*pool.length)];
+  if(e.headhunt) return headhunt();
+  sheet({ic:e.ic, title:typeof e.t==='function'?e.t():e.t, body:e.b, btns:e.c.map(x=>({label:x.l, fn:x.f}))});
+}
+function headhunt(){
+  const others = Object.keys(CO).filter(c=>c!==S.co && S.rep[c]>=30);
+  const c = others[Math.floor(Math.random()*others.length)];
+  const r = reqFor(c, S.lv+1);
+  const lv = Math.min(7, meets(r) ? S.lv+1 : S.lv);
+  sheet({ic:'📞', title:'헤드헌터의 전화',
+    body:`"${CO[c].name}에서 <b>${title(c,lv)}</b> 자리로 모시고 싶어 합니다."<br>월 ${fmtMoney(PAY[lv]*CO[c].payMul)} · ${CO[c].perk}`,
+    btns:[{label:'이직한다', cls:'accent', fn:()=>switchCo(c, lv, '스카우트')},
+          {label:'지금 회사에 남는다', fn:()=>{S.rep[S.co]=clamp(S.rep[S.co]+4);return '회사가 의리를 알아줬어요 (평판 +4)';}}]});
+}
+
+/* ================= 엔딩 ================= */
+function ending(kind){
+  S.ended = true;
+  const top = kind==='top';
+  const body = `<p style="text-align:center">${top?`${S.age}세, <b>${CO[S.co].name} ${title()}</b> 자리에 올랐어요.`:`${S.age}세, ${CO[S.co].name} <b>${title()}</b>(으)로 은퇴했어요.`}</p>
+    <table><tr><td>근무 기간</td><td>${Math.floor(S.total/12)}년 ${S.total%12}개월</td></tr>
+    <tr><td>거쳐 간 회사</td><td>${S.companies.map(c=>CO[c].name).join(', ')}</td></tr>
+    <tr><td>모은 돈</td><td>${fmtMoney(S.money)}</td></tr></table>`;
+  sheet({ic:top?'👑':'🌅', title:top?'회장 엔딩':'은퇴 엔딩', body,
+    btns:[{label:'결과 복사하기', fn:()=>{navigator.clipboard?.writeText(`뷰티 커리어 타이쿤: ${S.name}, ${S.age}세에 ${CO[S.co].name} ${title()} 달성! (${S.companies.length}개 회사 경험)`);return '복사했어요';}},
+          {label:'계속 경영하기', cls:'ghost'},
+          {label:'새로 시작', cls:'accent', fn:()=>{localStorage.removeItem(SAVE_KEY);location.reload();}}]});
+}
+
+/* ================= 이벤트 바인딩 ================= */
+$('main').addEventListener('click', e=>{
+  const a = e.target.closest('[data-act]'); if(a && !a.disabled) return doAction(a.dataset.act);
+  const mv = e.target.closest('[data-move]');
+  if(mv && !mv.disabled){
+    const c = mv.dataset.move, o = offerFor(c);
+    return sheet({ic:'🚪', title:`${CO[c].name}(으)로 이직할까요?`,
+      body:`<b>${title(c,o.lv)}</b>(으)로 입사해요.<br>지금 쌓은 승진 성과(${Math.floor(S.prog)})는 사라져요.${S.mir<6?'<br><span style="color:var(--bad)">6개월도 안 돼 나가면 지금 회사 평판이 떨어져요.</span>':''}`,
+      btns:[{label:'이직한다', cls:'accent', fn:()=>switchCo(c,o.lv)},{label:'취소', cls:'ghost'}]});
+  }
+  if(e.target.id==='endMonth') return endMonth();
+  if(e.target.id==='resetBtn') return sheet({ic:'⚠️', title:'처음부터 다시?', body:'지금 커리어가 모두 지워져요.',
+    btns:[{label:'다시 시작', cls:'accent', fn:()=>{localStorage.removeItem(SAVE_KEY);location.reload();}},{label:'취소', cls:'ghost'}]});
+});
+$('nav').addEventListener('click', e=>{
+  const b = e.target.closest('button'); if(!b) return;
+  tab = b.dataset.tab; render(); window.scrollTo({top:0});
+});
+
+function enterGame(){
+  $('start').style.display='none'; $('game').style.display='flex'; render();
+}
+const saved = load();
+if(saved && saved.name){ $('continueBtn').style.display='block'; $('continueBtn').textContent=`이어하기 · ${saved.name} (${CO[saved.co].titles[saved.lv]})`; }
+$('continueBtn').onclick = ()=>{ S = saved; enterGame(); };
+$('startBtn').onclick = ()=>{
+  const n = $('nameInput').value.trim() || '김뷰티';
+  S = newGame(n);
+  addHist('올리브영 뷰티 어드바이저(파트)로 첫 출근');
+  enterGame();
+  sheet({ic:'🧴', title:'첫 출근!', body:`${n}님, 올리브영 매장 파트타이머로 일을 시작해요.<br><br>
+    • 한 달에 <b>행동 3번</b>을 하고 마감해요<br>• 성과·근속·능력치가 차면 <b>자동 승진</b><br>• 스트레스 100이면 번아웃 휴직<br>• 힘들면 <b>이직</b> 탭에서 다른 회사로`,
+    btns:[{label:'시작하기', cls:'accent'}]});
+};
+</script>
+</body>
+</html>
