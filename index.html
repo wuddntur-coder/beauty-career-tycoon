@@ -156,7 +156,7 @@ details.card ul{padding-left:18px;margin:10px 0 0;font-size:13px;line-height:1.6
     <input id="nameInput" maxlength="8" placeholder="이름을 입력하세요" autocomplete="off">
     <button class="btn accent" id="startBtn">입사하기</button>
     <button class="btn ghost" id="continueBtn" style="display:none">이어하기</button>
-    <p class="disclaimer">팬이 만든 가상 게임입니다. 실제 회사·브랜드 이름을 쓰지만<br>직급·연봉·매출·사건은 모두 지어낸 설정이에요.</p>
+    <p class="disclaimer">팬이 만든 가상 게임입니다. 실제 회사와 관계없으며 브랜드는 패러디예요.<br>직급·연봉·매출·사건은 모두 지어낸 설정이에요.</p>
   </section>
 
   <section id="game">
@@ -503,14 +503,35 @@ const living = () => 90 + S.lv*25;
 
 /* ================= 브랜드 관리 ================= */
 const BRAND_POOL = [
-  {nm:'라운드랩', cat:'스킨케어'}, {nm:'토리든', cat:'스킨케어'}, {nm:'아누아', cat:'스킨케어'}, {nm:'닥터지', cat:'스킨케어'}, {nm:'에스트라', cat:'스킨케어'}, {nm:'넘버즈인', cat:'스킨케어'},
-  {nm:'롬앤', cat:'색조'}, {nm:'클리오', cat:'색조'}, {nm:'페리페라', cat:'색조'}, {nm:'어뮤즈', cat:'색조'}, {nm:'3CE', cat:'색조'}, {nm:'힌스', cat:'색조'},
-  {nm:'스킨1004', cat:'선케어'}, {nm:'비오레', cat:'선케어'}, {nm:'셀퓨전씨', cat:'선케어'},
-  {nm:'아로마티카', cat:'클린'}, {nm:'마녀공장', cat:'클린'}, {nm:'구달', cat:'클린'},
-  {nm:'려', cat:'헤어'}, {nm:'다슈', cat:'헤어'}, {nm:'닥터포헤어', cat:'헤어'},
-  {nm:'탬버린즈', cat:'향수'}, {nm:'논픽션', cat:'향수'}, {nm:'바이레도', cat:'향수'},
-  {nm:'메디힐', cat:'마스크팩'}, {nm:'바이오던스', cat:'마스크팩'}, {nm:'아비브', cat:'마스크팩'},
-  {nm:'뉴트리원', cat:'이너뷰티'}, {nm:'GRN+', cat:'이너뷰티'}
+  {nm:'동그랩', cat:'스킨케어', hit:'1025 동해 해양심층수 토너'},
+  {nm:'토리온', cat:'스킨케어', hit:'다이브업 히알루론산 세럼'},
+  {nm:'아누하', cat:'스킨케어', hit:'어성초 77 수딩 토너'},
+  {nm:'닥터쥐', cat:'스킨케어', hit:'레드 블레미쉬 수딩크림'},
+  {nm:'에스트로', cat:'스킨케어', hit:'아토베리어 365 크림'},
+  {nm:'넘버스온', cat:'스킨케어', hit:'3번 결광 토너패드'},
+  {nm:'롬엔', cat:'색조', hit:'쥬시 래스팅 틴트'},
+  {nm:'클리오네', cat:'색조', hit:'킬커버 쿠션'},
+  {nm:'페리파라', cat:'색조', hit:'잉크 무드 글로이 틴트'},
+  {nm:'어뮤지', cat:'색조', hit:'젤핏 틴트'},
+  {nm:'4CE', cat:'색조', hit:'벨벳 립 틴트'},
+  {nm:'힌트', cat:'색조', hit:'무드 인핸서 립'},
+  {nm:'스킨1005', cat:'선케어', hit:'마다가스카르 센텔라 선세럼'},
+  {nm:'비오래', cat:'선케어', hit:'UV 아쿠아 리치 워터리 에센스'},
+  {nm:'셀퓨전디', cat:'선케어', hit:'레이저 선스크린'},
+  {nm:'아로마틱카', cat:'클린', hit:'로즈마리 스칼프 샴푸'},
+  {nm:'마법사공장', cat:'클린', hit:'퓨어 클렌징 오일'},
+  {nm:'구다알', cat:'클린', hit:'청귤 비타C 잡티 세럼'},
+  {nm:'려윤', cat:'헤어', hit:'자양윤모 탈모 샴푸'},
+  {nm:'다슈슈', cat:'헤어', hit:'아쿠아 그루밍 왁스'},
+  {nm:'닥터투헤어', cat:'헤어', hit:'폴리젠 샴푸'},
+  {nm:'탬버린스', cat:'향수', hit:'퍼퓸 핸드크림 카모'},
+  {nm:'논팩션', cat:'향수', hit:'상탈 크림 핸드크림'},
+  {nm:'바이래도', cat:'향수', hit:'블랑쉬 오드퍼퓸'},
+  {nm:'메디힐링', cat:'마스크팩', hit:'티트리 에센셜 마스크'},
+  {nm:'바이오댄스', cat:'마스크팩', hit:'바이오 콜라겐 리얼 딥 마스크'},
+  {nm:'아비뷰', cat:'마스크팩', hit:'껌딱지 시트마스크'},
+  {nm:'뉴트리투', cat:'이너뷰티', hit:'비비랩 콜라겐'},
+  {nm:'GRN-', cat:'이너뷰티', hit:'분홍이·초록이 다이어트'}
 ];
 const STAGES = ['온라인 테스트','일부 매장','전국 매장','플래그십 전문관'];
 const STAGE_MUL = [.5, 1, 1.7, 2.4];
@@ -534,7 +555,7 @@ const saleMonth = () => S.m%3===0;
 const rivals = () => ['올리브영','무신사 뷰티','시코르','다이소','뷰티컬리'].filter(n=>n!==CO[S.co].name);
 
 function makeBrand(p, stage){
-  const b = {nm:p.nm, cat:p.cat, stage, base:+rnd(1.6,4.2).toFixed(2), sales:0, trend:0, loyal:Math.round(rnd(50,75)),
+  const b = {nm:p.nm, cat:p.cat, hit:p.hit||'', stage, base:+rnd(1.6,4.2).toFixed(2), sales:0, trend:0, loyal:Math.round(rnd(50,75)),
     fee:FEE[S.co]+Math.round(rnd(-1,1)), exp:Math.round(rnd(2,11)), shelf:'gondola', dir:'none', excl:false, ba:0};
   b.sales = +(b.base*STAGE_MUL[stage]).toFixed(1);
   return b;
@@ -597,7 +618,7 @@ function brandEvents(){
   if((S.fair||0)>40 && Math.random() < S.fair/250) fairSheet();
 }
 function brandLine(b){
-  return `<b>${b.cat}</b> · ${STAGES[b.stage]} · ${SHELF[b.shelf].nm}<br>월매출 ${b.sales}억 · 수수료 ${b.fee}% · 브랜드 만족 ${b.loyal}`;
+  return `${b.hit?'대표템: '+b.hit+'<br>':''}<b>${b.cat}</b> · ${STAGES[b.stage]} · ${SHELF[b.shelf].nm}<br>월매출 ${b.sales}억 · 수수료 ${b.fee}% · 브랜드 만족 ${b.loyal}`;
 }
 function renewSheet(b){
   const top = b.sales >= Math.max(...S.brands.map(x=>x.sales));
@@ -628,7 +649,7 @@ function pitchSheet(){
   if(!pool.length) return;
   const p = pool[Math.floor(Math.random()*pool.length)];
   const score = Math.round(rnd(40,95)), cap = Math.random()<.7;
-  sheet({ic:'📦', title:`입점 제안: ${p.nm}`, body:`${p.cat} 신생 브랜드예요.<br>제안서 점수 <b>${score}</b> · 생산·출고 능력 <b>${cap?'충분':'불안'}</b>
+  sheet({ic:'📦', title:`입점 제안: ${p.nm}`, body:`${p.cat} 브랜드예요. 대표템은 <b>${p.hit}</b>.<br>제안서 점수 <b>${score}</b> · 생산·출고 능력 <b>${cap?'충분':'불안'}</b>
     <p class="memo">현실 메모: 입점은 보통 상담 → 품평회 → 신용평가 → 계약 순서예요. 처음엔 일부 채널에서 시험 판매하고, 잘 팔리면 매장으로 넓혀요.</p>`,
     btns:[
       {label:'품평회 통과 → 온라인 테스트 입점', cls:'accent', fn:()=>{ const b=makeBrand(p,0); b.base=+((score/24)*(cap?1:.7)).toFixed(2); b.exp=12; b.loyal=70; S.brands.push(b); gainStat('trend',1); addHist(`${p.nm} 온라인 테스트 입점`); return `${p.nm} 입점! 잘 팔리면 매장으로 넓혀요`; }},
@@ -675,7 +696,7 @@ function renderBrand(){
       <div class="chips"><span class="chip">${STAGES[b.stage]}</span><span class="chip">${SHELF[b.shelf].nm}</span>
         <span class="chip">${DIRS[b.dir].ic} ${DIRS[b.dir].nm}</span>${b.excl?'<span class="chip ok">단독</span>':''}
         <span class="chip ${b.exp<=2?'no':''}">계약 ${b.exp}개월</span></div>
-      <div style="font-size:12px;color:var(--sub)">브랜드 만족 ${b.loyal} · 수수료 ${b.fee}%</div>
+      ${b.hit?`<div style="font-size:12px">대표템 · ${b.hit}</div>`:''}<div style="font-size:12px;color:var(--sub)">브랜드 만족 ${b.loyal} · 수수료 ${b.fee}%</div>
       <div class="mini"><i style="width:${b.loyal}%;background:${b.loyal<38?'var(--bad)':'var(--accent)'}"></i></div></button>`;
   });
   return h + realMemo();
@@ -691,7 +712,7 @@ function realMemo(){
     <li>협찬 영상은 '광고' 표시를 제목이나 첫 해시태그에 해야 해요 (2020년 공정위 지침).</li>
     <li>경쟁사 행사 참여를 막거나 판촉사원 인건비를 떠넘기다 과징금을 받은 사례가 업계에 있어요.</li>
     <li>잘 크는 브랜드는 다른 채널(무신사 뷰티·다이소·컬리)로 넓히거나 해외로 직행하기도 해요.</li>
-    <li style="color:var(--sub)">브랜드 이름은 실제지만, 게임 속 매출·사건·계약은 모두 지어낸 거예요.</li></ul></details>`;
+    <li style="color:var(--sub)">브랜드는 실제 브랜드를 패러디한 가상 이름이고, 매출·사건·계약은 모두 지어낸 거예요.</li></ul></details>`;
 }
 function brandSheet(i){
   const b = S.brands[i]; if(!b) return;
