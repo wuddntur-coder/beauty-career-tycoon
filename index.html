@@ -139,7 +139,7 @@ nav button.on{color:var(--accent);font-weight:800;background:var(--accent-soft)}
 .memo{font-size:12.5px;color:var(--sub);line-height:1.6;background:#f6f1ea;border-radius:12px;padding:10px 12px;margin:10px 0 0}
 details.card summary{font-weight:800;font-size:15px;cursor:pointer;list-style:none}
 details.card ul{padding-left:18px;margin:10px 0 0;font-size:13px;line-height:1.65;color:#4a4540}
-.sbtns .btn small{display:block;font-size:12px;font-weight:500;opacity:.75;margin-top:2px}
+.sbtns .btn:has(small){flex-direction:column;gap:0;line-height:1.35}.sbtns .btn small{display:block;font-size:12px;font-weight:500;opacity:.75;margin-top:2px}
 </style>
 </head>
 <body>
@@ -184,7 +184,7 @@ details.card ul{padding-left:18px;margin:10px 0 0;font-size:13px;line-height:1.6
       <button data-tab="grow"><span class="ni">💗</span>생활</button>
       <button data-tab="move"><span class="ni">🚪</span>이직</button>
       <button data-tab="brand"><span class="ni">🏷️</span>브랜드</button>
-      <button data-tab="me"><span class="ni">📋</span>내 정보</button>
+      <button data-tab="me"><span class="ni">🏠</span>집·정보</button>
     </nav>
   </section>
 </div>
@@ -329,6 +329,7 @@ function renderHeader(){
   for(const k of condList()) chips.push(`${COND[k].ic} ${COND[k].nm}`);
   if(S.love) chips.push(`${S.love.stage==='married'?'💍':'💗'} ${S.love.nm} ${S.love.aff}`);
   if(S.kids) chips.push(`👶 ${S.kids}`);
+  chips.push(`${H().ic} ${H().nm}`);
   $('condRow').innerHTML = chips.map(c=>`<span>${c}</span>`).join('');
 }
 
@@ -421,7 +422,7 @@ function renderMove(){
 function renderMe(){
   let st = ''; for(const [k,n] of Object.entries(STAT)) st += `<div class="stat"><span>${n}</span><div class="track"><div class="fill" style="width:${S.stats[k]}%"></div></div><b>${S.stats[k]}</b></div>`;
   const salary = PAY[S.lv]*CO[S.co].payMul;
-  return `<div class="card"><h3>📊 능력치</h3>${st}</div>
+  return renderHome() + `<div class="card"><h3>📊 능력치</h3>${st}</div>
     <div class="card"><h3>💰 지갑</h3><div class="stat"><span>월급</span><b style="width:auto;margin-left:auto">${fmtMoney(salary)}</b></div>
       <div class="stat"><span>생활비</span><b style="width:auto;margin-left:auto">${fmtMoney(living())}</b></div>
       <div class="stat"><span>근무 기간</span><b style="width:auto;margin-left:auto">${Math.floor(S.total/12)}년 ${S.total%12}개월</b></div></div>
@@ -525,7 +526,7 @@ function mkResult(a){
       <p style="font-size:13px;color:var(--sub)">성공 확률은 ${m.stat.map(k=>STAT[k]).join('·')} 능력치가 높을수록 올라가요.</p>`,
     btns:[{label:'확인', cls:'accent'}]});
 }
-const living = () => 90 + S.lv*25;
+const living = () => 50 + S.lv*25;
 
 /* ================= 브랜드 관리 ================= */
 const BRAND_POOL = [
@@ -873,7 +874,7 @@ function confess(){
 function propose(){
   const L = S.love; if(S.ap<=0) return toast('이번 달 행동을 다 썼어요');
   S.ap--;
-  if(Math.random() > .4 + L.aff/150){ L.aff=clamp(L.aff-8); S.stress=clamp(S.stress+8);
+  if(Math.random() > .4 + L.aff/150 + (H().kind==='buy'?.1:0)){ L.aff=clamp(L.aff-8); S.stress=clamp(S.stress+8);
     sheet({ic:'💍', title:'"조금만 더 생각해 볼게"', body:'아직 준비가 안 됐대요. 연애를 더 이어가며 기다려 보세요.', btns:[{label:'알겠어'}]}); render(); return; }
   sheet({ic:'💍', title:'프로포즈 성공!', body:'결혼식은 어떻게 할까요?<p class="memo">현실 메모: 결혼 서비스(예식장·스드메) 평균 약 2,160만 원(한국소비자원). 신혼집까지 합친 총 결혼비용은 평균 3.6억 원이고 그중 84%가 집값이에요(듀오 2025). 게임에선 집값은 빼고 예식만 계산해요.</p>',
     btns:WEDDING.map(w=>({label:`${w.nm}<small>${w.cost?fmtMoney(w.cost)+' · ':''}${w.d}</small>`, fn:()=>{
@@ -1031,23 +1032,215 @@ function energyDrink(){
   toast('⚡ 체력 +20 · 스트레스 +5 · 건강 −3'); render();
 }
 
+/* ================= 집 · 부동산 ================= */
+const HOMES = {
+  parents:{nm:'부모님 집', ic:'🏡', kind:'free', d:'월세 0 · 잔소리로 매달 스트레스 +3'},
+  oneroom:{nm:'원룸 월세', ic:'🚪', kind:'rent', dep:500, rent:55, d:'보증금 500만 · 월세 55만'},
+  officetel:{nm:'역세권 오피스텔', ic:'🏢', kind:'rent', dep:1000, rent:95, d:'보증금 1천만 · 월세 95만 · 출퇴근 짧아 월말 체력 +5'},
+  villa:{nm:'빌라 전세', ic:'🏘️', kind:'jeonse', dep:20000, d:'전세 2억 · 싸지만 전세사기 주의'},
+  aptJ:{nm:'서울 아파트 전세', ic:'🏬', kind:'jeonse', dep:60000, d:'전세 6억 · 서울 평균 수준'},
+  gyeonggi:{nm:'경기 구축 아파트', ic:'🏠', kind:'buy', base:50000, beta:.8, d:'매매 · 시세 약 5억 · 출퇴근이 길어 월말 체력 −5'},
+  seoul:{nm:'서울 아파트', ic:'🏙️', kind:'buy', base:150000, beta:1.3, d:'매매 · 시세 약 15억 (서울 평균)'},
+  gangnam:{nm:'강남 신축 아파트', ic:'🏰', kind:'buy', base:300000, beta:1.7, d:'매매 · 시세 약 30억 · 대출 6억 한도라 현금 부자만'}
+};
+const LOAN_CAP = 60000, JLOAN_CAP = 40000, MOVE_COST = 100;
+function reInit(){
+  if(!S.re) S.re = {k:'oneroom', dep:500, jl:0, loan:0, pay:0, rate:.045, mo:0, renew:0, insured:false, mkt:1, cyc:1, cycLeft:24, cheong:null, cheongCool:0};
+  return S.re;
+}
+const H = () => HOMES[reInit().k];
+const priceOf = k => Math.round(HOMES[k].base * Math.max(.4, 1 + (reInit().mkt-1)*HOMES[k].beta) / 100) * 100;
+function equity(){
+  const R = reInit(), h = HOMES[R.k];
+  if(h.kind==='buy') return priceOf(R.k) - R.loan;
+  if(h.kind==='jeonse') return R.dep - R.jl;
+  return R.dep||0;
+}
+const netWorth = () => S.money + equity();
+function income(){ return Math.round(PAY[S.lv]*CO[S.co].payMul) + (S.love&&S.love.stage==='married'?300:0); }
+const annuity = (L, rate) => { const r = rate/12; return Math.round(L*r/(1-Math.pow(1+r,-360))); };
+function homePay(){
+  const R = reInit(), h = HOMES[R.k];
+  if(h.kind==='rent') return R.rent||h.rent;
+  if(h.kind==='jeonse') return Math.round(R.jl*.042/12);
+  if(h.kind==='buy') return R.pay;
+  return 0;
+}
+function cashOut(){ // 지금 집에서 나가면 손에 쥐는 돈
+  const R = reInit(), h = HOMES[R.k];
+  if(h.kind==='buy') return Math.round(priceOf(R.k)*.995) - R.loan;
+  if(h.kind==='jeonse') return R.dep - R.jl;
+  return R.dep||0;
+}
+function plan(k, discount){
+  const h = HOMES[k], R = reInit();
+  const cash = S.money + cashOut() - MOVE_COST - 100;   // 100만은 비상금
+  if(h.kind==='free') return {ok:true, cash:0, loan:0, txt:'이삿짐만 옮기면 돼요'};
+  if(h.kind==='rent') return cash>=h.dep ? {ok:true, cash:h.dep, loan:0, txt:`보증금 ${fmtMoney(h.dep)} · 월세 ${h.rent}만`} : {ok:false, txt:`보증금 ${fmtMoney(h.dep)}이 부족해요`};
+  if(h.kind==='jeonse'){
+    const loan = Math.max(0, h.dep - Math.max(0,cash)), cap = Math.min(JLOAN_CAP, h.dep*.8);
+    if(loan > cap) return {ok:false, txt:`전세대출은 최대 ${fmtMoney(cap)}. 현금 ${fmtMoney(h.dep-cap)}이 필요해요`};
+    return {ok:true, cash:h.dep-loan, loan, txt:`보증금 ${fmtMoney(h.dep)} = 현금 ${fmtMoney(h.dep-loan)} + 전세대출 ${fmtMoney(loan)} (월 이자 ${Math.round(loan*.042/12)}만)`};
+  }
+  const price = Math.round(priceOf(k)*(discount||1)), tax = Math.round(price*.03);
+  const need = Math.max(0, price + tax - Math.max(0,cash));
+  const ltv = Math.round(price*.7), r = R.rate/12;
+  const dsr = Math.round(income()*.4*(1-Math.pow(1+r,-360))/r);
+  const cap = Math.min(LOAN_CAP, ltv, dsr);
+  const why = cap===dsr ? `소득 기준(DSR 40%)으로 대출 ${fmtMoney(dsr)}까지` : cap===LOAN_CAP ? '수도권 주담대 한도 6억' : `집값의 70%(LTV) ${fmtMoney(ltv)}까지`;
+  if(need > cap) return {ok:false, txt:`${fmtMoney(price)} + 세금·수수료 ${fmtMoney(tax)}. ${why}라 현금 ${fmtMoney(price+tax-cap)}이 필요해요`};
+  return {ok:true, price, cash:price+tax-need, loan:need, txt:`${fmtMoney(price)} + 세금·수수료 ${fmtMoney(tax)}<br>현금 ${fmtMoney(price+tax-need)} + 주담대 ${fmtMoney(need)} → 월 ${annuity(need,R.rate)}만 (30년 상환)`};
+}
+function moveTo(k, discount, insured){
+  const R = reInit(), p = plan(k, discount), h = HOMES[k], old = HOMES[R.k];
+  if(!p.ok) return p.txt;
+  const gain = old.kind==='buy' ? priceOf(R.k) - (R.buyAt||0) : 0;
+  S.money += cashOut() - MOVE_COST - p.cash - (insured?40:0);
+  Object.assign(R, {k, dep:h.dep||0, rent:h.rent||0, jl:h.kind==='jeonse'?p.loan:0, loan:h.kind==='buy'?p.loan:0,
+    pay:h.kind==='buy'?annuity(p.loan,R.rate):0, buyAt:p.price||0, mo:0, renew:0, insured:!!insured});
+  if(h.kind==='buy'){ S.stress = clamp(S.stress-10); addHist(`${h.nm} 매수 (${fmtMoney(p.price)})`); setTimeout(confetti,200); }
+  else addHist(`${h.nm}(으)로 이사`);
+  if(old.kind==='buy') addHist(`집 매도 · 시세차익 ${gain>=0?'+':''}${fmtMoney(gain)}`);
+  return `${h.ic} ${h.nm}(으)로 이사했어요!${old.kind==='buy'?` 시세차익 ${gain>=0?'+':''}${fmtMoney(gain)}`:''}`;
+}
+function homeSheet(){
+  const R = reInit();
+  sheet({ic:'🔑', title:'이사·매매 알아보기', body:`지금 집을 정리하면 <b>${fmtMoney(cashOut())}</b>이 돌아와요. 이사비 ${MOVE_COST}만.<br>
+    <span style="font-size:12px;color:var(--sub)">소득 기준 월 ${fmtMoney(income())}${S.love&&S.love.stage==='married'?' (맞벌이)':''} · 주담대 금리 ${(R.rate*100).toFixed(1)}%</span>`,
+    btns:Object.entries(HOMES).filter(([k])=>k!==R.k).map(([k,h])=>{
+      const p = plan(k);
+      return {label:`${h.ic} ${h.nm}${p.ok?'':' 🔒'}<small>${h.d}<br>${p.txt}</small>`, cls:p.ok?'':'ghost', fn:()=>{
+        if(!p.ok) return '돈이 부족해요. 대출 한도를 확인하세요';
+        if(k==='villa') { sheet({ic:'🛡️', title:'전세보증보험 들까요?', body:'집주인이 보증금을 못 돌려주면 보증기관(HUG 등)이 대신 돌려줘요.<p class="memo">현실 메모: 빌라 전세사기 피해가 커서 보증보험 가입이 사실상 필수예요. 전세가가 집값보다 너무 높으면 가입이 거절되기도 해요.</p>',
+          btns:[{label:'가입한다<small>40만</small>', cls:'accent', fn:()=>moveTo(k,1,true)},{label:'그냥 계약<small>0원 · 위험</small>', fn:()=>moveTo(k,1,false)}]}); return null; }
+        return moveTo(k);
+      }};
+    }).concat([{label:'닫기', cls:'ghost'}])});
+}
+function cheongSheet(){
+  const R = reInit(), c = R.cheong;
+  if(!c) return sheet({ic:'📒', title:'청약통장 가입', body:'매달 10만 원씩 넣어요. 2년이 지나면 새 아파트 청약에 도전할 수 있어요.<br>당첨되면 시세보다 싸게(약 70%) 살 수 있어요.<p class="memo">현실 메모: 결혼하거나 아이가 있으면 신혼부부·다자녀 특별공급으로 당첨 확률이 올라가요.</p>',
+    btns:[{label:'가입한다<small>월 10만 자동이체</small>', cls:'accent', fn:()=>{ R.cheong={mo:0, bal:0}; addHist('청약통장 가입'); return '청약통장 가입!'; }},{label:'나중에', cls:'ghost'}]});
+  const ch = cheongChance();
+  sheet({ic:'📒', title:'청약통장', body:`납입 ${c.mo}개월 · 모은 돈 ${fmtMoney(c.bal)}<br>${c.mo<24?`청약은 24개월부터 가능해요 (${24-c.mo}개월 남음)`:R.cheongCool>0?`다음 청약까지 ${R.cheongCool}개월`:`이번 당첨 확률 약 <b>${Math.round(ch*100)}%</b>`}`,
+    btns:[...(c.mo>=24&&R.cheongCool<=0&&HOMES[R.k].kind!=='buy'?[{label:'🎲 서울 신축 청약 넣기<small>행동 1회</small>', cls:'accent', fn:applyCheong}]:[]),
+      {label:'해지하고 돈 찾기', fn:()=>{ S.money+=c.bal; R.cheong=null; return `${fmtMoney(c.bal)} 돌려받았어요`; }},{label:'닫기', cls:'ghost'}]});
+}
+function cheongChance(){
+  const R = reInit(); let p = .04 + Math.min(.08, R.cheong.mo/1500);
+  if(S.love&&S.love.stage==='married') p += .12;
+  p += (S.kids||0)*.08;
+  return Math.min(.5, p);
+}
+function applyCheong(){
+  if(S.ap<=0) return '이번 달 행동을 다 썼어요';
+  S.ap--; const R = reInit(); R.cheongCool = 6;
+  if(Math.random() > cheongChance()) return `😢 낙첨… 경쟁률 ${Math.floor(80+Math.random()*300)}:1이었대요`;
+  const p = plan('seoul', .7);
+  addHist('서울 신축 청약 당첨!');
+  sheet({ic:'🎉', title:'청약 당첨!', body:`시세 ${fmtMoney(priceOf('seoul'))}짜리 새 아파트를 <b>${fmtMoney(Math.round(priceOf('seoul')*.7))}</b>에 살 수 있어요.<br>${p.txt}`,
+    btns:p.ok?[{label:'계약한다', cls:'accent', fn:()=>{ S.money+=R.cheong.bal; R.cheong=null; return moveTo('seoul',.7); }},{label:'포기한다', cls:'ghost', fn:()=>{R.cheongCool=24; return '당첨 포기 · 2년간 청약 불가';}}]
+      :[{label:'돈이 모자라 포기…', fn:()=>{R.cheongCool=24; return '당첨 포기 · 2년간 청약 불가';}}]});
+  setTimeout(confetti,200);
+  return null;
+}
+
+function homeMonth(notes){
+  const R = reInit(), h = HOMES[R.k];
+  // 시장
+  R.mkt = Math.max(.5, R.mkt * (1 + R.cyc*.007 + (Math.random()-.5)*.012));
+  if(--R.cycLeft<=0){
+    const prev = R.cyc; R.cyc = [1,1,0,-1][Math.floor(Math.random()*4)]; R.cycLeft = 18+Math.floor(Math.random()*19);
+    if(R.cyc!==prev) notes.push(R.cyc>0?'📈 뉴스: "집값 다시 들썩… 상승기 진입"':R.cyc<0?'📉 뉴스: "거래 절벽, 집값 하락 시작"':'➖ 뉴스: "부동산 관망세, 보합"');
+  }
+  // 생활 효과
+  if(R.k==='parents') S.stress = clamp(S.stress+3);
+  if(R.k==='officetel') S.stamina = clamp(S.stamina+5);
+  if(R.k==='gyeonggi') S.stamina = clamp(S.stamina-5);
+  if(h.kind==='buy'){
+    S.stress = clamp(S.stress-2);
+    const interest = R.loan*R.rate/12; R.loan = Math.max(0, Math.round(R.loan - (R.pay - interest)));
+    if(R.loan===0) R.pay = 0;
+  }
+  if(R.cheong){ S.money -= 10; R.cheong.mo++; R.cheong.bal += 10; }
+  if(R.cheongCool>0) R.cheongCool--;
+  // 계약 만료 (월세·전세 2년)
+  if(h.kind==='rent'||h.kind==='jeonse'){
+    R.mo++;
+    if(R.mo>=24){
+      R.mo = 0; const first = R.renew===0, up = first ? .05 : .15;
+      const add = h.kind==='rent' ? Math.round((R.rent||h.rent)*up) : Math.round(R.dep*up/100)*100;
+      sheet({ic:'📄', title:'집주인 연락: 계약 만료', body:`${h.kind==='rent'?`월세를 ${add}만 올려 달래요.`:`보증금을 ${fmtMoney(add)} 올려 달래요.`}
+        <p class="memo">현실 메모: 세입자는 계약갱신청구권을 한 번 쓸 수 있고, 이때 인상은 5%까지예요. 두 번째 재계약부터는 집주인이 더 올릴 수 있어요.</p>`,
+        btns:[{label:`올려 주고 재계약${first?' (갱신청구권 사용, 5%)':' (15%)'}`, cls:'accent', fn:()=>{
+            R.renew++;
+            if(h.kind==='rent'){ R.rent=(R.rent||h.rent)+add; return `월세 ${R.rent}만으로 재계약`; }
+            if(S.money>=add){ S.money-=add; R.dep+=add; return '재계약 완료'; }
+            if(R.jl+add <= Math.min(JLOAN_CAP, (R.dep+add)*.8)){ R.jl+=add; R.dep+=add; return '대출을 늘려 재계약했어요'; }
+            return '돈이 모자라요. 집 탭에서 다른 집을 알아보세요'; }},
+          {label:'이사 갈 집 알아보기', fn:()=>{ homeSheet(); return null; }}]});
+    }
+  }
+  // 전세사기
+  if(R.k==='villa' && Math.random()<.005){
+    if(R.insured){ S.stress=clamp(S.stress+12); addHist('전세사기 → 보증보험으로 보증금 회수');
+      sheet({ic:'🛡️', title:'집주인이 잠적했어요', body:'전세사기였어요. 다행히 보증보험 덕분에 보증금을 돌려받았어요. 원룸으로 급히 옮겼어요.', btns:[{label:'보험 들길 잘했다'}]});
+      S.money += R.dep - R.jl - 500; Object.assign(R, {k:'oneroom', dep:500, rent:55, jl:0, mo:0, renew:0, insured:false});
+    } else { S.stress=clamp(S.stress+40); S.money -= R.jl; addHist(`전세사기로 보증금 ${fmtMoney(R.dep)} 날림`);
+      sheet({ic:'🚨', title:'전세사기를 당했어요', body:`집주인이 잠적했고 집은 경매로 넘어갔어요.<br>보증금 <b>${fmtMoney(R.dep)}</b>을 못 돌려받고, 전세대출 ${fmtMoney(R.jl)}은 그대로 갚아야 해요.<br>부모님 집으로 들어갔어요. 스트레스 +40`, btns:[{label:'…'}]});
+      Object.assign(R, {k:'parents', dep:0, jl:0, mo:0, renew:0, insured:false}); }
+  }
+  // 집 이벤트
+  if(Math.random()<.07){
+    const ev = [];
+    if(h.kind==='buy') ev.push({ic:'🏦', t:'금리 인상', b:'변동금리라 대출 이자가 올랐어요.', btns:[{label:'어쩔 수 없지', fn:()=>{ R.rate=Math.min(.07,R.rate+.005); R.pay=annuity(R.loan,R.rate); return `금리 ${(R.rate*100).toFixed(1)}% · 월 ${R.pay}만`; }}]});
+    if(h.kind==='buy'&&R.rate>.04) ev.push({ic:'🏦', t:'금리 인하', b:'기준금리가 내려서 대출 이자가 줄었어요.', btns:[{label:'좋다!', fn:()=>{ R.rate=Math.max(.03,R.rate-.005); R.pay=annuity(R.loan,R.rate); return `금리 ${(R.rate*100).toFixed(1)}% · 월 ${R.pay}만`; }}]});
+    if(['aptJ','gyeonggi','seoul','gangnam','villa'].includes(R.k)) ev.push({ic:'🔊', t:'층간소음', b:'윗집 쿵쿵 소리에 잠을 못 자요.',
+      btns:[{label:'정중히 쪽지 남기기', fn:()=>{ S.stress=clamp(S.stress+3); return Math.random()<.6?'조용해졌어요':'여전히 쿵쿵…'; }},{label:'관리사무소에 민원', fn:()=>{ S.stress=clamp(S.stress+6); return '윗집과 사이가 어색해졌어요'; }}]});
+    if(h.kind==='buy') ev.push({ic:'🔧', t:'집 수리', b:'보일러가 고장 났어요.', btns:[{label:'고친다 (150만)', fn:()=>{ S.money-=150; return '따뜻해졌어요'; }}]});
+    if(h.kind!=='buy'&&R.cyc>0) ev.push({ic:'😱', t:'벼락거지 뉴스', b:'친구가 3년 전에 산 아파트가 3억 올랐대요.', btns:[{label:'나도 빨리 사야 하나…', fn:()=>{ S.stress=clamp(S.stress+8); return '스트레스 +8'; }},{label:'내 페이스대로', fn:()=>'마음을 다잡았어요'}]});
+    const e = ev[Math.floor(Math.random()*ev.length)];
+    if(e) sheet({ic:e.ic, title:e.t, body:e.b, btns:e.btns});
+  }
+}
+function renderHome(){
+  const R = reInit(), h = HOMES[R.k];
+  const mk = R.cyc>0?'<span class="chip ok">📈 상승기</span>':R.cyc<0?'<span class="chip no">📉 하락기</span>':'<span class="chip">➖ 보합</span>';
+  let rows = `<div class="stat"><span>매달 주거비</span><b style="width:auto;margin-left:auto">${fmtMoney(homePay())}</b></div>`;
+  if(h.kind==='buy') rows += `<div class="stat"><span>시세</span><b style="width:auto;margin-left:auto">${fmtMoney(priceOf(R.k))} <small style="color:${priceOf(R.k)>=R.buyAt?'var(--good)':'var(--bad)'}">(${priceOf(R.k)>=R.buyAt?'+':''}${fmtMoney(priceOf(R.k)-R.buyAt)})</small></b></div>
+    <div class="stat"><span>남은 대출</span><b style="width:auto;margin-left:auto">${fmtMoney(R.loan)} · ${(R.rate*100).toFixed(1)}%</b></div>`;
+  if(h.kind==='jeonse') rows += `<div class="stat"><span>보증금 / 대출</span><b style="width:auto;margin-left:auto">${fmtMoney(R.dep)} / ${fmtMoney(R.jl)}</b></div>`;
+  if(h.kind==='rent'||h.kind==='jeonse') rows += `<div class="stat"><span>계약 만료까지</span><b style="width:auto;margin-left:auto">${24-R.mo}개월</b></div>`;
+  rows += `<div class="stat"><span>순자산</span><b style="width:auto;margin-left:auto">${fmtMoney(netWorth())}</b></div>`;
+  return `<div class="card"><h3>${h.ic} ${h.nm} ${mk}${R.k==='villa'?(R.insured?' <span class="chip ok">🛡️ 보증보험</span>':' <span class="chip no">⚠️ 보험 없음</span>'):''}</h3>${rows}
+    <div style="font-size:12px;color:var(--sub);line-height:1.6;margin-top:6px">서울 아파트 시세 ${fmtMoney(priceOf('seoul'))} · 경기 구축 ${fmtMoney(priceOf('gyeonggi'))}</div>
+    <div class="grid" style="margin-top:10px"><button class="btn accent" id="homeBtn">🔑 이사·매매</button><button class="btn ghost" id="cheongBtn">📒 청약${R.cheong?` ${R.cheong.mo}개월`:' 가입'}</button></div>
+    <details style="margin-top:8px;font-size:12px;color:var(--sub);line-height:1.6"><summary>실제 부동산은 이렇게 돌아가요</summary>
+    • 서울 아파트 평균 매매가는 약 15억 원, 전세는 평균 6억 원대예요(2025~26년 보도 기준).<br>
+    • 수도권 주택담보대출은 1인 최대 6억 원으로 묶였고, 연봉 대비 원리금이 40%(DSR)를 넘으면 대출이 안 나와요.<br>
+    • 집을 살 땐 취득세·중개수수료 등이 추가로 들어요.<br>
+    • 빌라 전세사기 피해가 커서 전세보증보험 가입이 중요해요.<br>
+    • 게임 속 시세 흐름은 랜덤이에요. 실제 투자 조언이 아니에요.</details></div>`;
+}
+
 /* ================= 월말 ================= */
 function endMonth(){
   const c = CO[S.co];
-  const salary = S.unpaid ? 0 : Math.round(PAY[S.lv]*c.payMul), live = living() + houseCost();
+  const salary = S.unpaid ? 0 : Math.round(PAY[S.lv]*c.payMul), live = living() + houseCost(), rentPay = homePay();
   S.unpaid = 0; S.drinks = 0;
-  S.money += salary - live;
+  S.money += salary - live - rentPay;
   S.stamina = clamp(S.stamina + (S.cond&&S.cond.insomnia ? 10 : 25));
   S.stress = clamp(S.stress - 6 + (S.money<0?6:0));
   S.mir++; S.total++; S.ap = 3;
   S.rep[S.co] = clamp(S.rep[S.co]+1);
   S.m++; if(S.m>12){ S.m=1; S.y++; S.age++; }
   const br = S.lv>=3 ? brandMonth() : null;
-  const lnotes = []; DEFER = []; lifeMonth(lnotes); const later = DEFER; DEFER = null;
+  const lnotes = []; DEFER = []; lifeMonth(lnotes); homeMonth(lnotes); const later = DEFER; DEFER = null;
   sheet({ic:'🗓️', title:`${S.y}년 ${S.m}월 시작`, body:`<table>
     ${br?`<tr><td>담당 브랜드 매출</td><td>${br.total.toFixed(1)}억</td></tr><tr><td>브랜드 성과</td><td>+${br.perf}</td></tr>`:''}
     <tr><td>월급</td><td>+${fmtMoney(salary)}</td></tr>
     <tr><td>생활비${S.love&&S.love.stage==='married'?' (맞벌이)':''}</td><td>${live>=0?'−':'+'}${fmtMoney(Math.abs(live))}</td></tr>
+    <tr><td>주거비 · ${H().nm}</td><td>−${fmtMoney(rentPay)}</td></tr>
     <tr><td>잔고</td><td>${fmtMoney(S.money)}</td></tr></table>
     ${S.money<0?'<p style="color:var(--bad)">통장이 마이너스예요. 스트레스가 더 쌓여요.</p>':''}
     ${br&&br.notes.length?`<p class="memo">${br.notes.join('<br>')}</p>`:''}
@@ -1190,6 +1383,8 @@ function ending(kind){
     <table><tr><td>근무 기간</td><td>${Math.floor(S.total/12)}년 ${S.total%12}개월</td></tr>
     <tr><td>거쳐 간 회사</td><td>${S.companies.map(c=>CO[c].name).join(', ')}</td></tr>
     <tr><td>모은 돈</td><td>${fmtMoney(S.money)}</td></tr>
+    <tr><td>집</td><td>${H().ic} ${H().nm}</td></tr>
+    <tr><td>순자산</td><td>${fmtMoney(netWorth())}</td></tr>
     <tr><td>사랑</td><td>${S.love?(S.love.stage==='married'?`${S.love.nm}님과 결혼 ${Math.floor(S.love.mo/12)}년차`:`${S.love.nm}님과 ${STAGE_TXT[S.love.stage]}`):'싱글'}${S.kids?` · 아이 ${S.kids}명`:''}</td></tr>
     <tr><td>건강</td><td>${Math.round(S.hp)}${S.hp<40?' (몸이 많이 상했어요)':''}</td></tr></table>`;
   sheet({ic:top?'👑':'🌅', title:top?'회장 엔딩':'은퇴 엔딩', body,
@@ -1212,6 +1407,8 @@ $('main').addEventListener('click', e=>{
   if(e.target.id==='endMonth') return endMonth();
   const dt = e.target.closest('[data-date]'); if(dt && !dt.disabled) return doDate(dt.dataset.date);
   if(e.target.id==='findLove') return findLove();
+  if(e.target.id==='homeBtn') return homeSheet();
+  if(e.target.id==='cheongBtn') return cheongSheet();
   if(e.target.id==='confess') return confess();
   if(e.target.id==='propose') return propose();
   if(e.target.closest('#drinkBtn')) return energyDrink();
@@ -1237,7 +1434,7 @@ $('startBtn').onclick = ()=>{
   addHist('올리브영 뷰티 어드바이저(파트)로 첫 출근');
   enterGame();
   sheet({ic:'🧴', title:'첫 출근!', body:`${n}님, 올리브영 매장 파트타이머로 일을 시작해요.<br><br>
-    • 한 달에 <b>행동 3번</b>을 하고 마감해요<br>• 성과·근속·능력치가 차면 <b>자동 승진</b><br>• 스트레스가 쌓이면 <b>병·실수·번아웃</b>, 연인도 떠나요<br>• <b>생활</b> 탭에서 건강 관리와 연애<br>• 힘들면 <b>이직</b> 탭에서 다른 회사로`,
+    • 한 달에 <b>행동 3번</b>을 하고 마감해요<br>• 성과·근속·능력치가 차면 <b>자동 승진</b><br>• 스트레스가 쌓이면 <b>병·실수·번아웃</b>, 연인도 떠나요<br>• <b>생활</b> 탭에서 건강 관리와 연애<br>• <b>집·정보</b> 탭에서 이사·내 집 마련·청약<br>• 힘들면 <b>이직</b> 탭에서 다른 회사로`,
     btns:[{label:'시작하기', cls:'accent'}]});
 };
 </script>
