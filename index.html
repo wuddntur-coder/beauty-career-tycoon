@@ -274,7 +274,6 @@ const ACTIONS = [
   {id:'eng', tier:'grow', ic:'🇺🇸', nm:'영어 학원', st:-6, sr:4, money:-20, g:{eng:5}, d:'영어 +5 · 20만'},
   {id:'net', tier:'grow', ic:'🍻', nm:'회식·네트워킹', st:-8, sr:-5, money:-15, g:{net:4}, d:'인맥 +4 · 15만'},
   {id:'lead', tier:'grow', ic:'🎓', nm:'리더십 교육', st:-5, sr:2, money:-30, g:{lead:4}, d:'리더십 +4 · 30만', minLv:2},
-  {id:'mba', tier:'grow', ic:'🏛️', nm:'야간 MBA', st:-12, sr:8, money:-120, g:{know:3,lead:4,net:3,eng:2}, d:'여러 능력↑ · 120만', minLv:4},
   {id:'rest', tier:'grow', ic:'🛌', nm:'푹 쉬기', st:35, sr:-20, d:'체력 +35 스트레스 −20'},
   {id:'gym', tier:'grow', ic:'🏋️', nm:'운동·필라테스', st:-5, sr:-10, money:-15, hp:8, d:'건강 +8 · 15만'},
   {id:'doctor', tier:'grow', ic:'🏥', nm:'병원 진료', sr:-3, money:-15, hp:5, cure:true, d:'질병 1개 치료 · 15만'},
@@ -386,7 +385,8 @@ function renderGrow(){
      <button class="btn ghost" id="drinkBtn" style="margin-bottom:6px">⚡ 에너지 드링크<small style="display:block;font-size:11px;font-weight:500;color:var(--sub)">행동 안 씀 · 월 2번 · 체력 +20 · 스트레스 +5 · 건강 −3</small></button>` +
     `<div class="section-label">연애</div>` + renderLove() + renderFam() +
     `<div class="section-label">부업 · N잡</div>` + renderSide() +
-    `<div class="section-label">자기계발</div><div class="grid">${self.map(actBtn).join('')}</div>` + endBtn();
+    `<div class="section-label">자기계발</div><div class="grid">${self.map(actBtn).join('')}</div>` +
+    `<div class="section-label">교육 · 자격증</div>` + renderEdu() + endBtn();
 }
 
 function offerFor(c){
@@ -490,6 +490,7 @@ function doAction(id){
     if(S.stamina < 30) p *= .6;
     if(S.stress > 80) p *= .7; else if(S.stress >= 60) p *= .9;
     if(S.cond && S.cond.skin && ['floor','consult'].includes(a.id)) p *= .8;
+    p *= certPerf(a);
     p = Math.round(p); S.prog += p; out.push(`성과 +${p}`);
   }
   if(a.g) for(const [k,v] of Object.entries(a.g)) out.push(`${STAT[k]} +${gainStat(k,v)}`);
@@ -509,7 +510,7 @@ function doAction(id){
   if(S.ap===0) setTimeout(()=>{ const b=$('endMonth'); if(b) b.scrollIntoView({behavior:'smooth',block:'center'}); },50);
 }
 function mkResult(a){
-  const m = a.mk, avg = m.stat.reduce((t,k)=>t+S.stats[k],0)/m.stat.length;
+  const m = a.mk, avg = m.stat.reduce((t,k)=>t+S.stats[k],0)/m.stat.length + (hasCert('makeup')?8:0);
   const chance = Math.min(.85, m.base + avg/160), r = Math.random();
   const kind = r < chance*.5 ? 'big' : r < chance + (1-chance)*.5 ? 'mid' : 'bad';
   const o = {...m[kind]}, c = CO[S.co], lines = [];
@@ -1386,7 +1387,7 @@ function sideMonth(notes){
       if(Math.random()<.02){ S.hp = clamp(S.hp-20); S.money -= 60; sheet({ic:'🚑', title:'배달 중 접촉 사고', body:'빗길에 미끄러졌어요. 크게 다치진 않았지만 병원비와 수리비가 들었어요.<table><tr><td>건강</td><td>−20</td></tr><tr><td>비용</td><td>−60만</td></tr></table><p class="memo">현실 메모: 배달 라이더는 산재보험 적용 대상이에요. 가입돼 있는지 꼭 확인하세요.</p>', btns:[{label:'조심해야지'}]}); }
     }
     if(k==='makeup'){ const season = [4,5,9,10,11].includes(S.m)?1.5:[1,2,7,8].includes(S.m)?.55:1;
-      g = Math.round((40 + S.stats.know*1.2 + j.lvl*15) * season * (.7+Math.random()*.6)); S.stamina = clamp(S.stamina-8);
+      g = Math.round((40 + S.stats.know*1.2 + j.lvl*15) * season * (.7+Math.random()*.6) * (hasCert('makeup')?1.4:1)); S.stamina = clamp(S.stamina-8);
       if(Math.random()<.04){ g = Math.round(g*.5); S.stress = clamp(S.stress+8); notes.push('💄 신부님 클레임으로 촬영비 절반을 환불했어요'); }
     }
     if(k==='tube'){
@@ -1952,6 +1953,105 @@ function renderMed(){
     · 실손보험은 병원비 대부분을 돌려주지만, 병이 생긴 뒤엔 가입이 어렵거나 비싸져요.</details></div>`;
 }
 
+/* ================= 교육 · 자격증 ================= */
+const CERTS = {
+  custom:{ic:'🧪', nm:'맞춤형화장품조제관리사', fee:40, card:false, need:4, base:.2, ex:[3,9], g:{know:8}, allow:10, eff:'매장 근무·피부 상담 성과 +15% · 자격수당 월 10만', ref:'식약처 국가자격 · 어렵기로 유명'},
+  skin:{ic:'💆', nm:'미용사(피부) 국가자격', fee:280, card:true, need:5, base:.55, ex:[2,5,8,11], g:{know:5,trend:2}, allow:5, eff:'피부 상담 성과 +20% · 자격수당 월 5만', ref:'필기 + 실기 · 학원 다니는 경우가 많아요'},
+  makeup:{ic:'💄', nm:'미용사(메이크업) 국가자격', fee:280, card:true, need:5, base:.5, ex:[2,5,8,11], g:{trend:5}, allow:0, eff:'웨딩 메이크업 부업 수입 ×1.4 · 마케팅 촬영 성공률↑', ref:'필기 + 실기'},
+  retail:{ic:'🏬', nm:'유통관리사 2급', fee:25, card:true, need:3, base:.45, ex:[5,8,11], g:{lead:3,net:2}, allow:5, eff:'점장급 업무 성과 +10% · 자격수당 월 5만', ref:'대한상공회의소 국가자격'},
+  data:{ic:'📊', nm:'데이터분석 준전문가(ADsP)', fee:35, card:true, need:3, base:.4, ex:[2,5,8,11], g:{trend:4,know:2}, allow:0, eff:'본사 업무 성과 +12%', ref:'국가공인 민간자격'},
+  toeic:{ic:'🇺🇸', nm:'토익 900+', fee:30, card:false, need:3, base:.1, ex:[1,2,3,4,5,6,7,8,9,10,11,12], g:{eng:6}, allow:0, eff:'외국계(세포라) 이직 평판 +10', ref:'매달 시험 · 영어 능력치가 높을수록 유리'},
+  mba:{ic:'🏛️', nm:'야간 MBA 학위', fee:3600, card:false, need:12, base:1, ex:[2,8], g:{lead:8,net:8,eng:3}, allow:0, eff:'리더십·인맥 크게↑ · 회사 평판 +8 · 임원 승진 성과 +10%', ref:'2년 과정 · 등록금 총 3,600만', minLv:4}
+};
+function eduInit(){ if(!S.edu) S.edu = {c:{}, card:300, cardY:S.y, spent:0}; return S.edu; }
+const hasCert = k => { const e = eduInit().c[k]; return e && e.ok; };
+function certPerf(a){
+  let m = 1;
+  if(hasCert('custom') && ['floor','consult'].includes(a.id)) m *= 1.15;
+  if(hasCert('skin') && a.id==='consult') m *= 1.2;
+  if(hasCert('retail') && a.tier==='mgr') m *= 1.1;
+  if(hasCert('data') && a.tier==='hq') m *= 1.12;
+  if(hasCert('mba') && a.tier==='exec') m *= 1.1;
+  return m;
+}
+function enroll(k){
+  const E = eduInit(), C = CERTS[k];
+  if(C.minLv && S.lv<C.minLv) return '팀장급 이상부터 지원할 수 있어요';
+  let fee = C.fee, use = 0;
+  if(C.card && E.card>0){ use = Math.min(E.card, Math.round(fee*.7)); fee -= use; }
+  if(S.money < fee) return '돈이 모자라요';
+  S.money -= fee; E.card -= use; E.spent += fee;
+  E.c[k] = {prep:0, tries:0, ok:false};
+  addHist(`${C.nm} 공부 시작`);
+  return `등록 완료!${use?` (내일배움카드 ${fmtMoney(use)} 사용)`:''}`;
+}
+function studyCert(k){
+  if(S.ap<=0) return '이번 달 행동을 다 썼어요';
+  const E = eduInit(), e = E.c[k], C = CERTS[k];
+  S.ap--; e.prep++; S.stamina = clamp(S.stamina-9); S.stress = clamp(S.stress+4);
+  const [sk] = Object.keys(C.g); S.stats[sk] = clamp(S.stats[sk]+1);
+  if(e.prep===C.need) return `준비 완료! 다음 시험(${nextExam(C)}월)에 응시해요`;
+  if(e.prep>C.need) return `복습 +1 · 합격 확률↑`;
+  return `공부 ${e.prep}/${C.need} · ${STAT[sk]} +1`;
+}
+const nextExam = C => { for(let i=1;i<=12;i++){ const m = (S.m-1+i)%12+1; if(C.ex.includes(m)) return m; } return C.ex[0]; };
+function eduMonth(notes){
+  const E = eduInit();
+  if(S.y - E.cardY >= 5){ E.card = 300; E.cardY = S.y; notes.push('💳 내일배움카드가 다시 300만으로 충전됐어요'); }
+  let allow = 0;
+  for(const [k,e] of Object.entries(E.c)){
+    const C = CERTS[k];
+    if(e.ok){ allow += C.allow; continue; }
+    if(e.prep >= C.need && C.ex.includes(S.m)) exam(k, e, C);
+  }
+  if(allow && !S.retired){ S.money += allow; notes.push(`🏅 자격수당 +${fmtMoney(allow)}`); }
+}
+function exam(k, e, C){
+  e.tries++;
+  let p = k==='mba' ? 1 : C.base + (e.prep-C.need)*.1 + (k==='toeic' ? S.stats.eng/110 : S.stats.know/400) - (S.stress>70?.12:0) - (S.stamina<25?.08:0);
+  p = Math.max(.05, Math.min(.95, p));
+  if(Math.random() < p){
+    e.ok = true; for(const [s,v] of Object.entries(C.g)) S.stats[s] = clamp(S.stats[s]+v);
+    if(k==='mba') S.rep[S.co] = clamp(S.rep[S.co]+8);
+    if(k==='toeic') S.rep.sephora = clamp((S.rep.sephora||0)+10);
+    addHist(`${C.nm} ${k==='mba'?'졸업':'합격'} 🏅`); setTimeout(confetti,200);
+    sheet({ic:'🏅', title:`${C.nm} ${k==='mba'?'졸업!':'합격!'}`, body:`${e.tries>1?`${e.tries}번째 도전 끝에 `:''}해냈어요.<table>${Object.entries(C.g).map(([s,v])=>`<tr><td>${STAT[s]}</td><td>+${v}</td></tr>`).join('')}<tr><td>효과</td><td>${C.eff}</td></tr></table>`, btns:[{label:'뿌듯해요', cls:'accent'}]});
+  } else {
+    e.prep = C.need - 1; S.stress = clamp(S.stress+8); S.money -= 5;
+    sheet({ic:'📉', title:`${C.nm} 불합격`, body:`이번엔 아쉽게 떨어졌어요. (합격 확률 약 ${Math.round(p*100)}%였어요)<br>한 번 더 공부하면 다음 시험에 재응시할 수 있어요. 복습을 많이 할수록 합격 확률이 올라가요.`, btns:[{label:'다시 도전!'}]});
+  }
+}
+function eduSheet(k){
+  const E = eduInit(), C = CERTS[k], e = E.c[k];
+  if(e && e.ok) return sheet({ic:C.ic, title:`${C.nm} ✅`, body:`보유 중이에요.<br>${C.eff}`, btns:[{label:'닫기'}]});
+  if(!e){
+    const use = C.card ? Math.min(E.card, Math.round(C.fee*.7)) : 0;
+    return sheet({ic:C.ic, title:C.nm, body:`${C.ref}<table><tr><td>비용</td><td>${fmtMoney(C.fee)}${use?` → 내일배움카드로 <b>${fmtMoney(C.fee-use)}</b>`:''}</td></tr><tr><td>공부</td><td>행동 ${C.need}회</td></tr><tr><td>시험</td><td>${C.ex.length===12?'매달':C.ex.join('·')+'월'}</td></tr><tr><td>합격하면</td><td>${C.eff}</td></tr></table>${C.minLv&&S.lv<C.minLv?'<p style="color:var(--bad)">팀장급 이상부터 지원할 수 있어요</p>':''}`,
+      btns:[{label:'등록하기', cls:'accent', fn:()=>enroll(k)},{label:'취소', cls:'ghost'}]});
+  }
+  sheet({ic:C.ic, title:C.nm, body:`공부 ${Math.min(e.prep,C.need)}/${C.need}${e.prep>C.need?` · 복습 +${e.prep-C.need}`:''}${e.tries?` · 도전 ${e.tries}회`:''}<br>${e.prep>=C.need?`<b>${nextExam(C)}월 시험</b>에 자동으로 응시해요. 더 공부하면 합격 확률이 올라가요.`:'다 공부하면 다음 시험에 응시해요.'}`,
+    btns:[{label:`${e.prep>=C.need?'복습하기':'공부하기'}<small>행동 1회 · 체력 −9 · 스트레스 +4</small>`, cls:'accent', fn:()=>studyCert(k)},
+      {label:'포기하기', fn:()=>{ delete E.c[k]; return '이번엔 접어둘게요'; }},{label:'닫기', cls:'ghost'}]});
+}
+function renderEdu(){
+  const E = eduInit();
+  const rows = Object.entries(CERTS).filter(([k,C])=>!C.minLv||S.lv>=C.minLv-1||E.c[k]).map(([k,C])=>{
+    const e = E.c[k];
+    const st = !e ? `${fmtMoney(C.fee)} · 행동 ${C.need}회` : e.ok ? '<b style="color:var(--good)">✅ 보유</b>' : e.prep>=C.need ? `<b>📝 ${nextExam(C)}월 시험 대기</b>` : `📖 공부 ${e.prep}/${C.need}`;
+    return `<button class="act" data-cert="${k}"><span class="ic">${C.ic}</span><span class="nm">${C.nm}</span><span class="fx">${st}</span></button>`;
+  }).join('');
+  const got = Object.entries(E.c).filter(([k,e])=>e.ok).length;
+  return `<div class="card"><h3>🏅 교육·자격증 ${got?`<span class="chip ok">${got}개 보유</span>`:''}</h3>
+    <div class="stat"><span>내일배움카드</span><b style="width:auto;margin-left:auto">잔액 ${fmtMoney(E.card)}</b></div>
+    <div style="font-size:12px;color:var(--sub);line-height:1.6">등록하고 행동을 써서 공부하면 시험 달에 자동으로 응시해요. 붙으면 능력치가 크게 오르고 업무 성과·자격수당이 붙어요. 스트레스가 높거나 지쳐 있으면 잘 떨어져요.</div>
+    <details style="margin-top:8px;font-size:12px;color:var(--sub);line-height:1.6"><summary>실제 자격증·교육은 이렇게 돌아가요</summary>
+    · 국민내일배움카드: 직장인도 발급받을 수 있고, 5년 동안 300만~500만 원의 훈련비를 지원해요(과정마다 자기부담 있음).<br>
+    · 맞춤형화장품조제관리사: 식약처 국가자격으로, 매장에서 고객 맞춤 화장품을 직접 섞어 팔 수 있는 자격이에요.<br>
+    · 미용사(피부·메이크업): 한국산업인력공단 국가기술자격, 필기와 실기를 모두 봐요.<br>
+    · 자격수당은 회사마다 달라요. 없는 회사도 많아요.</details></div>
+    <div class="grid">${rows}</div>`;
+}
+
 /* ================= 월말 ================= */
 function endMonth(){
   const c = CO[S.co];
@@ -1964,7 +2064,7 @@ function endMonth(){
   S.rep[S.co] = clamp(S.rep[S.co]+1);
   S.m++; if(S.m>12){ S.m=1; S.y++; S.age++; }
   const br = S.lv>=3 ? brandMonth() : null;
-  const lnotes = []; DEFER = []; lifeMonth(lnotes); homeMonth(lnotes); invMonth(lnotes); sideMonth(lnotes); carMonth(lnotes); famMonth(lnotes); retMonth(lnotes, salary); medMonth(lnotes); const later = DEFER; DEFER = null;
+  const lnotes = []; DEFER = []; lifeMonth(lnotes); homeMonth(lnotes); invMonth(lnotes); sideMonth(lnotes); carMonth(lnotes); famMonth(lnotes); retMonth(lnotes, salary); medMonth(lnotes); eduMonth(lnotes); const later = DEFER; DEFER = null;
   sheet({ic:'🗓️', title:`${S.y}년 ${S.m}월 시작`, body:`<table>
     ${br?`<tr><td>담당 브랜드 매출</td><td>${br.total.toFixed(1)}억</td></tr><tr><td>브랜드 성과</td><td>+${br.perf}</td></tr>`:''}
     <tr><td>월급</td><td>+${fmtMoney(salary)}</td></tr>
@@ -2147,6 +2247,7 @@ $('main').addEventListener('click', e=>{
   if(e.target.id==='declareBtn') return declareSide();
   if(e.target.id==='carBtn') return carSheet();
   if(e.target.id==='insBtn') return insSheet();
+  const ct = e.target.closest('[data-cert]'); if(ct) return eduSheet(ct.dataset.cert);
   if(e.target.closest('#privBtn')){ const R=retInit(); R.privM=PRIV_STEPS[(PRIV_STEPS.indexOf(R.privM)+1)%PRIV_STEPS.length]; render(); return toast(`연금 납입 월 ${R.privM}만`); }
   if(e.target.closest('#famPlay')) return famPlay();
   if(e.target.closest('#helperBtn')){ const F=famInit(); F.helper=!F.helper; render(); return toast(F.helper?'등하원 도우미를 구했어요 (월 180만)':'도우미 없이 해 볼게요'); }
