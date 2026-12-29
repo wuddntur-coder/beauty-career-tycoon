@@ -381,7 +381,7 @@ function renderWork(){
 function renderGrow(){
   const acts = ACTIONS.filter(a=>a.tier==='grow' && (a.minLv||0)<=S.lv);
   const self = acts.filter(a=>!['gym','doctor','hobby','rest','trip'].includes(a.id)), care = acts.filter(a=>['gym','doctor','hobby','rest','trip'].includes(a.id));
-  return apRow() + renderHealth() +
+  return apRow() + renderHealth() + renderMed() +
     `<div class="section-label">몸·마음 관리</div><div class="grid">${care.map(actBtn).join('')}</div>
      <button class="btn ghost" id="drinkBtn" style="margin-bottom:6px">⚡ 에너지 드링크<small style="display:block;font-size:11px;font-weight:500;color:var(--sub)">행동 안 씀 · 월 2번 · 체력 +20 · 스트레스 +5 · 건강 −3</small></button>` +
     `<div class="section-label">연애</div>` + renderLove() + renderFam() +
@@ -498,6 +498,8 @@ function doAction(id){
   if(a.money) S.money += a.money;
   if(a.rep) S.rep[S.co] = clamp(S.rep[S.co]+a.rep);
   if(a.hp){ S.hp = clamp((S.hp??100)+a.hp); out.push(`건강 +${a.hp}`); }
+  if(a.id==='gym'){ medInit().fit += 1; }
+  if(a.id==='doctor'){ const M = medInit(), k = ['htn','dm','disc'].find(x=>M.sick[x]&&!M.sick[x].dx); if(k && Math.random()<.5){ M.sick[k].dx = true; M.sick[k].tx = k!=='disc'; out.push(`${CHRON[k].nm} 진단 · 관리 시작`); } }
   if(a.cure){ const k=condList().find(x=>x!=='impulse')||condList()[0]; if(k){ delete S.cond[k]; out.push(`${COND[k].nm} 치료`); } else out.push('아픈 곳 없음'); }
   if(id==='hobby' && !S.love && Math.random()<.3){ toast('🎨 클래스에서 말이 잘 통하는 사람을 만났어요'); S.ap++; meet('blind'); S.money+=10; render(); return; }
   if(a.mk){ mkResult(a); render(); return; }
@@ -1841,6 +1843,115 @@ function renderRet(){
     · 주택연금은 집에 살면서 집을 담보로 평생 연금을 받는 제도예요.</details></div>`;
 }
 
+/* ================= 병원 · 보험 · 만성질환 ================= */
+const CHRON = {
+  htn:{nm:'고혈압', ic:'🩸', from:30, p:.0009, drug:3, d:'약 먹으면 괜찮아요 · 방치하면 뇌졸중 위험'},
+  dm:{nm:'당뇨', ic:'🍬', from:35, p:.0006, drug:6, d:'약과 식단 관리 · 방치하면 합병증'},
+  disc:{nm:'허리디스크', ic:'🦴', from:23, p:.0007, drug:0, d:'오래 서 있거나 앉아 있으면 도져요'},
+  thy:{nm:'갑상선 결절', ic:'🦋', from:28, p:.0012, drug:0, d:'대부분 양성 · 정기 추적 관찰'},
+  cancer:{nm:'암', ic:'🎗️', from:30, p:0, drug:0, d:''}
+};
+function medInit(){ if(!S.med) S.med = {silson:false, cancerIns:false, sick:{}, fit:0, spent:0, checkY:0, insY:0}; return S.med; }
+const premium = () => { const M = medInit(), a = S.age, sick = Object.values(M.sick).some(x=>x.dx);
+  return (M.silson ? Math.round((2+a*.15)*(sick?1.5:1)) : 0) + (M.cancerIns ? Math.round(4+a*.2) : 0); };
+function medBill(cost, insured=true){
+  const M = medInit(), self = insured && M.silson ? Math.round(cost*.2) : cost;
+  S.money -= self; M.spent += self; return self;
+}
+function medMonth(notes){
+  const M = medInit();
+  const pr = premium(); if(pr){ S.money -= pr; }
+  if(M.leave>0){ M.leave--; S.unpaid = 1; S.ap = 1; notes.push(`🎗️ 치료 중이라 쉬고 있어요 (병가 ${M.leave}개월 남음)`); }
+  if(M.cure>0){ M.cure--; S.hp = clamp(S.hp+3); if(!M.cure && M.sick.cancer){ delete M.sick.cancer; addHist('암 완치 판정'); notes.push('🎉 암 완치 판정을 받았어요!'); } }
+  M.fit = Math.max(0, M.fit*.85);
+  if(S.age>=50 && S.total%2) S.hp = clamp(S.hp-1);
+  const life = 1 + (S.stress>=70?.6:0) - Math.min(.5, M.fit*.15);
+  for(const k of ['htn','dm','disc','thy']){
+    const C = CHRON[k]; if(M.sick[k] || S.age<C.from) continue;
+    if(Math.random() < C.p*(1+(S.age-C.from)/12)*life) M.sick[k] = {dx:false, tx:false, mo:0};
+  }
+  if(!M.sick.cancer && S.age>=30 && Math.random() < .0000015*Math.pow(S.age-20,1.8)*(S.stress>=80?1.3:1)) M.sick.cancer = {dx:false, tx:false, mo:0, stage:1};
+  for(const [k,s] of Object.entries(M.sick)){
+    s.mo++;
+    if(k==='htn'||k==='dm'){
+      if(s.tx){ S.money -= CHRON[k].drug; continue; }
+      S.hp = clamp(S.hp-1);
+      if(s.mo>30 && Math.random()<.03) attack(k);
+    }
+    if(k==='disc' && Math.random()<.07) discSheet(s);
+    if(k==='cancer' && !s.tx){ if(s.mo%10===0 && s.stage<3) s.stage++; if(s.stage>=3 && !s.dx){ s.dx = true; cancerSheet(s, '몸이 계속 안 좋아 병원에 갔다가'); } }
+  }
+  if(S.m===10 && M.checkY!==S.y && S.age>=25){ M.checkY = S.y; checkSheet(); }
+  if(pr) notes.push(`🛡️ 보험료 −${fmtMoney(pr)}`);
+}
+function attack(k){
+  const M = medInit(), nm = k==='htn'?'뇌졸중':'당뇨 합병증';
+  const self = medBill(2500); S.hp = clamp(S.hp-35); S.unpaid = 1; S.prog = Math.floor(S.prog*.6); S.stress = clamp(S.stress+15);
+  M.sick[k].dx = true; M.sick[k].tx = true; addHist(`${nm}으로 입원`);
+  sheet({ic:'🚑', title:`${nm}으로 쓰러졌어요`, body:`${CHRON[k].nm}을(를) 오래 방치한 결과예요.<table><tr><td>병원비 (본인 부담)</td><td>−${fmtMoney(self)}${medInit().silson?' (실손 적용)':''}</td></tr><tr><td>건강</td><td>−35</td></tr><tr><td>다음 달 월급</td><td>없음 (입원)</td></tr></table>
+    <p class="memo">현실 메모: 고혈압·당뇨는 증상이 거의 없어 '침묵의 병'이라 불려요. 검진으로 일찍 찾아 약을 먹으면 대부분 관리돼요.</p>`, btns:[{label:'이제 약 꼭 먹을게요'}]});
+}
+function discSheet(s){
+  const M = medInit();
+  sheet({ic:'🦴', title:'허리가 또 도졌어요', body:`매장에서 박스를 들다 허리가 삐끗했어요.${s.dx?'':'<br><small>병원에서 허리디스크 진단을 받았어요.</small>'}`,
+    btns:[{label:`도수치료 받기<small>${M.silson?'실손 적용 −24만':'−120만'} · 건강 +5</small>`, cls:'accent', fn:()=>{ s.dx = true; const c = medBill(120); S.hp = clamp(S.hp+5); return `치료비 −${fmtMoney(c)}`; }},
+      {label:`수술하고 끝내기<small>${M.silson?'실손 적용 −160만':'−800만'} · 1달 쉬어요 · 완치</small>`, fn:()=>{ const c = medBill(800); delete M.sick.disc; S.unpaid = 1; S.ap = Math.min(S.ap,1); addHist('허리디스크 수술'); return `수술 성공! −${fmtMoney(c)}`; }},
+      {label:'파스 붙이고 참는다<small>스트레스 +6 · 건강 −4</small>', cls:'ghost', fn:()=>{ s.dx = true; S.stress = clamp(S.stress+6); S.hp = clamp(S.hp-4); return '앉을 때마다 아파요'; }}]});
+}
+function cancerSheet(s, how){
+  const M = medInit(), cost = [0,1500,3500,7000][s.stage], self = medBill(cost), pay = M.cancerIns ? 3000 : 0, off = [0,2,4,8][s.stage];
+  S.money += pay; s.tx = true;
+  addHist(`암 ${s.stage}기 진단`);
+  sheet({ic:'🎗️', title:`${how} 암 ${s.stage}기 진단을 받았어요`, body:`${s.stage===1?'일찍 발견해서 치료 경과가 좋을 거래요.':s.stage===2?'아직 늦지 않았대요. 치료를 시작해요.':'많이 진행됐어요. 긴 치료가 필요해요.'}
+    <table><tr><td>치료비 (본인 부담)</td><td>−${fmtMoney(self)}${M.silson?' (실손 적용)':''}</td></tr>${pay?`<tr><td>암보험 진단금</td><td>+${fmtMoney(pay)}</td></tr>`:''}<tr><td>병가</td><td>${off}개월 (월급 없음)</td></tr><tr><td>건강</td><td>−${[0,15,30,50][s.stage]}</td></tr></table>
+    <p class="memo">현실 메모: 우리나라 사람이 기대수명까지 살면 3명 중 1명꼴로 암에 걸려요. 암 진단을 받으면 산정특례로 건강보험 본인부담이 5%까지 줄지만, 비급여 치료비와 일을 못 하는 기간의 생활비가 큰 부담이에요.</p>`,
+    btns:[{label:'치료에 집중할게요', fn:()=>{ S.hp = clamp(S.hp-[0,15,30,50][s.stage]); S.stress = clamp(S.stress+[0,10,20,30][s.stage]); M.leave = off; S.unpaid = 1; S.prog = Math.floor(S.prog*[1,.8,.6,.4][s.stage]); M.cure = 6+s.stage*4; return '가족과 친구들이 응원해 줘요'; }}]});
+}
+function checkSheet(){
+  const M = medInit();
+  sheet({ic:'🩻', title:'올해 건강검진 시즌', body:'회사에서 건강검진을 받으래요. 어떻게 할까요?<p class="memo">현실 메모: 사무직은 국가건강검진을 2년에 한 번, 그 외 직장인은 매년 받아요. 종합검진은 내시경·초음파 같은 정밀 검사가 더해져요.</p>',
+    btns:[{label:'기본 검진 (회사 지원)<small>무료 · 혈압·당 정도만 봐요</small>', fn:()=>doCheck(.85,.2)},
+      {label:'종합검진 업그레이드<small>60만 · 내시경·초음파까지</small>', cls:'accent', fn:()=>{ S.money -= 60; M.spent += 60; return doCheck(.95,.85); }},
+      {label:'바빠서 건너뛴다<small>성과 +5</small>', cls:'ghost', fn:()=>{ S.prog += 5; return '올해는 넘어가요…'; }}]});
+}
+function doCheck(pc, pcan){
+  const M = medInit(), found = [];
+  for(const [k,s] of Object.entries(M.sick)){
+    if(s.dx) continue;
+    const p = k==='cancer' ? pcan : k==='thy' ? pcan : pc;
+    if(Math.random()<p){ s.dx = true; found.push(k); }
+  }
+  if(!found.length) return '이상 없음! 건강하게 지내요 ✨';
+  const can = found.includes('cancer');
+  if(can){ cancerSheet(M.sick.cancer, '검진에서'); }
+  const rest = found.filter(k=>k!=='cancer');
+  if(rest.length) sheet({ic:'📋', title:'검진 결과', body:`${rest.map(k=>`<b>${CHRON[k].ic} ${CHRON[k].nm}</b> · ${CHRON[k].d}`).join('<br>')}`,
+    btns:[{label:'치료·관리 시작', cls:'accent', fn:()=>{ rest.forEach(k=>{ M.sick[k].tx = true; }); if(rest.includes('thy')) delete M.sick.thy; return '일찍 찾아서 다행이에요'; }}]});
+  return null;
+}
+function insSheet(){
+  const M = medInit(), sick = Object.values(M.sick).some(x=>x.dx);
+  sheet({ic:'🛡️', title:'보험', body:`지금 나이 ${S.age}세 기준 보험료예요.${sick?'<br><b style="color:var(--bad)">진단받은 병이 있어 실손보험료가 1.5배(유병자 보험)예요. 암 진단 후엔 암보험에 새로 들 수 없어요.</b>':''}
+    <p class="memo">현실 메모: 실손보험은 병원비의 70~80%를 돌려받는 보험이에요(4세대 기준 자기부담 20~30%). 나이 들수록 보험료가 오르고, 병이 생긴 뒤엔 가입이 어려워요.</p>`,
+    btns:[{label:M.silson?'실손보험 해지':`실손보험 가입<small>월 약 ${fmtMoney(Math.round((2+S.age*.15)*(sick?1.5:1)))} · 병원비 80% 보장</small>`, fn:()=>{ M.silson = !M.silson; return M.silson?'실손보험에 가입했어요':'실손보험을 해지했어요'; }},
+      ...(M.sick.cancer && M.sick.cancer.dx && !M.cancerIns ? [] : [{label:M.cancerIns?'암보험 해지':`암보험 가입<small>월 약 ${fmtMoney(Math.round(4+S.age*.2))} · 진단 시 3,000만</small>`, fn:()=>{ M.cancerIns = !M.cancerIns; return M.cancerIns?'암보험에 가입했어요':'암보험을 해지했어요'; }}]),
+      {label:'닫기', cls:'ghost'}]});
+}
+function renderMed(){
+  const M = medInit(), dx = Object.entries(M.sick).filter(([k,s])=>s.dx);
+  return `<div class="card"><h3>🏥 병원·보험</h3>
+    <div class="chips">${dx.length?dx.map(([k,s])=>`<span class="chip ${s.tx?'':'no'}">${CHRON[k].ic} ${CHRON[k].nm}${k==='cancer'?` ${s.stage}기`:''} · ${s.tx?(k==='cancer'?'치료 중':'관리 중'):'방치 중'}</span>`).join(''):'<span class="chip ok">진단받은 만성질환 없음</span>'}</div>
+    <div class="stat" style="margin-top:6px"><span>보험</span><b style="width:auto;margin-left:auto">${M.silson?'실손 ✅':'실손 ❌'} · ${M.cancerIns?'암 ✅':'암 ❌'} · 월 ${fmtMoney(premium())}</b></div>
+    <div class="stat"><span>쓴 의료비</span><b style="width:auto;margin-left:auto">${fmtMoney(M.spent)}</b></div>
+    <button class="btn ghost" id="insBtn" style="margin-top:8px">🛡️ 보험 가입·해지</button>
+    <div style="font-size:12px;color:var(--sub);line-height:1.6;margin-top:6px">나이가 들수록 고혈압·당뇨 같은 병이 몰래 생겨요. 매년 10월 건강검진에서 찾아내면 약으로 관리되고, 모르고 두면 어느 날 쓰러질 수 있어요. 운동을 꾸준히 하면 위험이 줄어요.</div>
+    <details style="margin-top:8px;font-size:12px;color:var(--sub);line-height:1.6"><summary>실제 병원·보험은 이렇게 돌아가요</summary>
+    · 국가건강검진: 사무직은 2년에 한 번, 비사무직은 매년이에요.<br>
+    · 고혈압·당뇨는 증상이 거의 없어 검진으로 찾는 경우가 많아요.<br>
+    · 기대수명까지 살면 3명 중 1명꼴로 암에 걸려요. 산정특례로 본인부담은 5%로 줄지만 비급여와 휴직 기간 생활비가 부담이에요.<br>
+    · 실손보험은 병원비 대부분을 돌려주지만, 병이 생긴 뒤엔 가입이 어렵거나 비싸져요.</details></div>`;
+}
+
 /* ================= 월말 ================= */
 function endMonth(){
   const c = CO[S.co];
@@ -1853,7 +1964,7 @@ function endMonth(){
   S.rep[S.co] = clamp(S.rep[S.co]+1);
   S.m++; if(S.m>12){ S.m=1; S.y++; S.age++; }
   const br = S.lv>=3 ? brandMonth() : null;
-  const lnotes = []; DEFER = []; lifeMonth(lnotes); homeMonth(lnotes); invMonth(lnotes); sideMonth(lnotes); carMonth(lnotes); famMonth(lnotes); retMonth(lnotes, salary); const later = DEFER; DEFER = null;
+  const lnotes = []; DEFER = []; lifeMonth(lnotes); homeMonth(lnotes); invMonth(lnotes); sideMonth(lnotes); carMonth(lnotes); famMonth(lnotes); retMonth(lnotes, salary); medMonth(lnotes); const later = DEFER; DEFER = null;
   sheet({ic:'🗓️', title:`${S.y}년 ${S.m}월 시작`, body:`<table>
     ${br?`<tr><td>담당 브랜드 매출</td><td>${br.total.toFixed(1)}억</td></tr><tr><td>브랜드 성과</td><td>+${br.perf}</td></tr>`:''}
     <tr><td>월급</td><td>+${fmtMoney(salary)}</td></tr>
@@ -2035,6 +2146,7 @@ $('main').addEventListener('click', e=>{
   const sd = e.target.closest('[data-side]'); if(sd) return sideSheet(sd.dataset.side);
   if(e.target.id==='declareBtn') return declareSide();
   if(e.target.id==='carBtn') return carSheet();
+  if(e.target.id==='insBtn') return insSheet();
   if(e.target.closest('#privBtn')){ const R=retInit(); R.privM=PRIV_STEPS[(PRIV_STEPS.indexOf(R.privM)+1)%PRIV_STEPS.length]; render(); return toast(`연금 납입 월 ${R.privM}만`); }
   if(e.target.closest('#famPlay')) return famPlay();
   if(e.target.closest('#helperBtn')){ const F=famInit(); F.helper=!F.helper; render(); return toast(F.helper?'등하원 도우미를 구했어요 (월 180만)':'도우미 없이 해 볼게요'); }
