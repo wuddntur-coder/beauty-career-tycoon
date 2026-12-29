@@ -423,7 +423,7 @@ function renderMove(){
 function renderMe(){
   let st = ''; for(const [k,n] of Object.entries(STAT)) st += `<div class="stat"><span>${n}</span><div class="track"><div class="fill" style="width:${S.stats[k]}%"></div></div><b>${S.stats[k]}</b></div>`;
   const salary = PAY[S.lv]*CO[S.co].payMul;
-  return renderHome() + renderCar() + renderInv() + `<div class="card"><h3>📊 능력치</h3>${st}</div>
+  return renderHome() + renderCar() + renderInv() + renderRet() + `<div class="card"><h3>📊 능력치</h3>${st}</div>
     <div class="card"><h3>💰 지갑</h3><div class="stat"><span>월급</span><b style="width:auto;margin-left:auto">${fmtMoney(salary)}</b></div>
       <div class="stat"><span>생활비</span><b style="width:auto;margin-left:auto">${fmtMoney(living())}</b></div>
       <div class="stat"><span>근무 기간</span><b style="width:auto;margin-left:auto">${Math.floor(S.total/12)}년 ${S.total%12}개월</b></div></div>
@@ -1725,10 +1725,126 @@ function renderFam(){
     · 산후조리원은 2주에 수백만 원, 서울 특실은 1,000만 원이 넘기도 해요</details></div>`;
 }
 
+/* ================= 노후 · 은퇴 ================= */
+const PRIV_STEPS = [0,25,50,75];
+function retInit(){
+  if(!S.ret){ const sal = PAY[S.lv]*CO[S.co].payMul;
+    S.ret = {np:S.total, npSum:Math.round(S.total*Math.min(sal,637)*.7), dc:Math.round(sal*S.mir/12), priv:0, privM:0, yc:0, ycPrev:0, irp:0}; }
+  return S.ret;
+}
+const npEst = () => { const R = retInit(); if(!R.np) return 0; const B = R.npSum/R.np; return Math.round(.43*(300+B)/2*Math.min(R.np,480)/480); };
+const npProj = () => { const R = retInit(), left = Math.max(0,(60-S.age)*12); const B = R.np ? R.npSum/R.np : 300; return Math.round(.43*(300+B)/2*Math.min(R.np+left,480)/480); };
+const annu = () => Math.round((retInit().dc + retInit().priv)/240);
+const needM = () => S.love && S.love.stage==='married' ? 298 : 198;
+function retMonth(notes, salary){
+  const R = retInit();
+  if(salary>0){ R.np++; R.npSum += Math.min(salary,637); R.dc += salary/12; }
+  R.dc *= 1.003;
+  if(R.privM && S.money>=R.privM){ S.money -= R.privM; R.priv += R.privM; R.yc += R.privM; }
+  R.priv *= 1.004;
+  if(S.m===1){ R.ycPrev = R.yc; R.yc = 0; }
+  if(S.m===2 && R.ycPrev>0){ const rf = Math.round(Math.min(R.ycPrev,900) * (income()*12<=5500 ? .165 : .132)); S.money += rf; notes.push(`🧾 연말정산: 연금저축·IRP 세액공제 환급 +${fmtMoney(rf)}`); R.ycPrev = 0; }
+  if(S.age>=50 && S.lv<=6 && !S.retired && Math.random()<.025) earlySheet(salary);
+}
+function irpSheet(){
+  const R = retInit(); if(R.dc < 50) return;
+  const amt = Math.round(R.dc);
+  sheet({ic:'🏦', title:'퇴직금 정산', body:`이전 회사에서 쌓인 퇴직금 <b>${fmtMoney(amt)}</b>이 IRP 계좌로 들어왔어요.
+    <p class="memo">현실 메모: 55세 전에 받은 퇴직금은 IRP로 옮겨지고, 해지해서 쓰면 퇴직소득세를 떼요. 이직할 때마다 깨 쓰면 노후에 남는 게 없어요.</p>`,
+    btns:[{label:'IRP에 그대로 둔다', cls:'accent', fn:()=>'노후 자금으로 계속 굴러가요'},
+      {label:'해지해서 현금으로<small>퇴직소득세 −6% · 노후 자금 0</small>', fn:()=>{ S.money += Math.round(R.dc*.94); R.dc = 0; S.stress = clamp(S.stress-5); return `현금 +${fmtMoney(amt*.94)} (노후 자금이 사라졌어요)`; }}]});
+}
+function earlySheet(salary){
+  const bonus = Math.round(salary*24);
+  sheet({ic:'📮', title:'희망퇴직 신청 안내', body:`회사가 ${S.age}세 이상에게 희망퇴직을 받아요. 위로금은 월급 24개월치, <b>${fmtMoney(bonus)}</b>예요.<br>남으면 눈치가 보일 수 있어요.`,
+    btns:[{label:'위로금 받고 나간다<small>지금 은퇴 · 국민연금 가입도 여기서 끝</small>', fn:()=>{ S.money += bonus; addHist(`${S.age}세 희망퇴직 (위로금 ${fmtMoney(bonus)})`); setTimeout(()=>retireFlow(true),0); return '제2의 인생을 시작해요'; }},
+      {label:'버틴다<small>스트레스 +8</small>', cls:'ghost', fn:()=>{ S.stress = clamp(S.stress+8); return '창가 자리로 옮겨졌어요…'; }}]});
+}
+function retireFlow(early){
+  if(S.retired) return; S.retired = true;
+  const R = retInit(), own = H().kind==='buy', hp = own ? priceOf(reInit().k) : 0;
+  const hpen = own && hp<=120000 ? Math.round(hp*.0021) : 0;
+  S.retPlan = {job:'rest', hpen:false, gift:0};
+  const ch = S.ret;
+  const paths = [
+    {k:'rest', label:'완전 은퇴<small>여행·취미 · 생활비 +10%</small>'},
+    {k:'part', label:'재취업 (매장 파트타임)<small>70세까지 월 180만</small>'},
+    {k:'shop', label:'뷰티숍 창업<small>1억 투자 · 대박 30% / 보통 40% / 폐업 30%</small>'},
+    ...(S.lv>=6||S.stats.net>=60?[{k:'adv', label:'자문·사외이사<small>68세까지 월 400만</small>'}]:[])
+  ];
+  const step2 = () => {
+    if(!own || !hpen) return step3();
+    sheet({ic:'🏠', title:'주택연금 가입할까요?', body:`집(시세 ${fmtMoney(hp)})을 담보로 평생 매달 <b>약 ${fmtMoney(hpen)}</b>을 받을 수 있어요. 대신 집을 자녀에게 물려주긴 어려워져요.
+      <p class="memo">현실 메모: 주택연금은 공시가 12억 이하 주택이면 55세부터 가입할 수 있고, 평생 그 집에 살면서 연금을 받아요.</p>`,
+      btns:[{label:'가입한다', cls:'accent', fn:()=>{ S.retPlan.hpen = hpen; step3(); return null; }},{label:'집은 물려줄래요', cls:'ghost', fn:()=>{ step3(); return null; }}]});
+  };
+  const step3 = () => {
+    const kids = famInit().kids.length;
+    if(!kids) return simRetire(early);
+    sheet({ic:'💒', title:'자녀 결혼 자금', body:`아이 ${kids}명이 결혼할 때 얼마나 보태 줄까요?`,
+      btns:[{label:`한 명당 1억<small>총 ${fmtMoney(kids*10000)}</small>`, fn:()=>{ S.retPlan.gift = kids*10000; simRetire(early); return null; }},
+        {label:`한 명당 3천만<small>총 ${fmtMoney(kids*3000)}</small>`, fn:()=>{ S.retPlan.gift = kids*3000; simRetire(early); return null; }},
+        {label:'각자 알아서', cls:'ghost', fn:()=>{ simRetire(early); return null; }}]});
+  };
+  sheet({ic:'🧓', title:early?'이른 은퇴':`${S.age}세, 정년 은퇴`, body:`${Math.floor(S.total/12)}년의 커리어가 끝났어요. 이제 노후 준비 성적표를 볼 시간이에요.
+    <table><tr><td>국민연금 (65세부터)</td><td>월 ${fmtMoney(npEst())}</td></tr>
+    <tr><td>퇴직·개인연금 (20년 분할)</td><td>월 ${fmtMoney(annu())}</td></tr>
+    <tr><td>현금 + 투자</td><td>${fmtMoney(Math.max(0,S.money)+invValue())}</td></tr>
+    <tr><td>필요한 생활비</td><td>월 ${fmtMoney(needM())} (${S.love&&S.love.stage==='married'?'부부':'혼자'})</td></tr></table>
+    <p>은퇴 후 무엇을 할까요?</p>`,
+    btns:paths.map(p=>({label:p.label, fn:()=>{ S.retPlan.job = p.k; step2(); return null; }}))});
+}
+function simRetire(early){
+  const P = S.retPlan, R = retInit(), start = S.age;
+  let a = Math.max(0,S.money) + invValue() - P.gift + (H().kind==='buy'&&!P.hpen ? 0 : 0);
+  let shop = 0;
+  if(P.job==='shop'){ a -= 10000; const r = Math.random(); shop = r<.3 ? 400 : r<.7 ? 150 : -1; }
+  const need = needM(), np = npEst(), an = annu();
+  let zero = 0; const marks = {};
+  for(let age=start; age<90; age++){
+    const inf = Math.pow(1.02, age-start);
+    let out = need*(P.job==='rest'&&age<70?1.1:1) + (age>=75?60:0) + (age>=82?80:0) + famInit().kids.filter(k=>kidY(k)+(age-start)<23).length*80;
+    let inn = (age>=65?np:0) + (age-start<20?an:0) + (P.hpen||0)/inf
+      + (P.job==='part'&&age<70?180:0) + (P.job==='adv'&&age<68?400:0) + (shop>0&&age<75?shop:0);
+    a = a*1.03 + (inn - out)*12*inf;
+    if(a<0 && !zero) zero = age;
+    if([65,75,85].includes(age)) marks[age] = a;
+  }
+  const g = zero && zero<80 ? ['🥀','노후 파산 위험'] : zero ? ['😰','빠듯한 노후'] : a>50000 ? ['🌴','여유로운 노후'] : ['🙂','적정 노후'];
+  S.retInc = an + (P.hpen||0) + (P.job==='part'?180:P.job==='adv'?400:shop>0?shop:0);
+  S.retGrade = `${g[0]} ${g[1]}`; addHist(`은퇴: ${S.retGrade}`);
+  const jobTxt = {rest:'완전 은퇴', part:'매장 파트타임 재취업', shop:shop>0?(shop>=400?'뷰티숍 대박':'뷰티숍 운영'):'뷰티숍 폐업', adv:'자문·사외이사'}[P.job];
+  sheet({ic:g[0], title:`노후 성적표: ${g[1]}`, body:`<table><tr><td>제2의 인생</td><td>${jobTxt}</td></tr>
+    ${P.hpen?`<tr><td>주택연금</td><td>월 ${fmtMoney(P.hpen)}</td></tr>`:''}${P.gift?`<tr><td>자녀 결혼 지원</td><td>−${fmtMoney(P.gift)}</td></tr>`:''}
+    ${Object.entries(marks).map(([k,v])=>`<tr><td>${k}세 자산</td><td style="color:${v<0?'var(--bad)':'inherit'}">${v<0?'바닥':fmtMoney(v)}</td></tr>`).join('')}
+    <tr><td>결과</td><td>${zero?`${zero}세에 돈이 바닥나요`:'90세까지 버텨요'}</td></tr></table>
+    ${shop===-1?'<p class="memo">뷰티숍은 2년 만에 문을 닫았어요.</p>':''}
+    ${famInit().kids.some(k=>kidY(k)<23)?'<p class="memo">아직 독립 안 한 아이의 양육비도 계산에 들어갔어요.</p>':''}
+    ${early||start<65?`<p class="memo">60~65세는 월급도 국민연금도 없는 '소득 크레바스' 구간이에요.</p>`:''}
+    <p class="memo">현실 메모: 50세 이상이 꼽은 적정 노후생활비는 부부 월 약 298만, 혼자 약 198만 원이에요(국민노후보장패널 2024).</p>`,
+    btns:[{label:'엔딩 보기', cls:'accent', fn:()=>{ ending('retire'); return null; }}]});
+}
+function renderRet(){
+  const R = retInit(), est = npProj() + annu(), pct = Math.min(100, Math.round(est/needM()*100));
+  return `<div class="card"><h3>🧓 노후 준비 ${S.retGrade?`<span class="chip">${S.retGrade}</span>`:''}</h3>
+    <div class="stat"><span>준비율</span><div class="track"><div class="fill" style="width:${pct}%;background:${pct<50?'var(--bad)':pct<80?'#e8a04a':'var(--good)'}"></div></div><b>${pct}%</b></div>
+    <div class="stat"><span>국민연금</span><b style="width:auto;margin-left:auto">월 ${fmtMoney(npProj())} 예상 · ${Math.floor(R.np/12)}년 가입</b></div>
+    <div class="stat"><span>퇴직연금</span><b style="width:auto;margin-left:auto">${fmtMoney(R.dc)}</b></div>
+    <div class="stat"><span>개인연금</span><b style="width:auto;margin-left:auto">${fmtMoney(R.priv)}</b></div>
+    <button class="btn ghost" id="privBtn" style="margin-top:8px;flex-direction:column;gap:0;line-height:1.35">💰 연금저축·IRP 월 ${R.privM}만 납입 · 눌러서 바꾸기<small style="display:block;font-size:11px;font-weight:500;color:var(--sub)">연 900만까지 세액공제 · 다음 해 2월 연말정산 때 돌려받아요</small></button>
+    <div style="font-size:12px;color:var(--sub);line-height:1.6;margin-top:6px">60세가 되면 은퇴해요. 그때 연금과 모은 돈으로 90세까지 버틸 수 있는지 성적표가 나와요. 50세부터는 희망퇴직 제안이 올 수 있어요.</div>
+    <details style="margin-top:8px;font-size:12px;color:var(--sub);line-height:1.6"><summary>실제 노후는 이렇게 돌아가요</summary>
+    · 국민연금은 1969년생부터 65세에 받기 시작해요. 정년 60세와의 5년 공백을 '소득 크레바스'라고 불러요.<br>
+    · 2025년 국민연금 평균 수령액은 월 60만 원대예요. 적정 노후생활비(부부 약 298만)와 차이가 커요.<br>
+    · 연금저축·IRP는 합쳐서 연 900만 원까지 세액공제(13.2~16.5%)를 받아요.<br>
+    · 이직할 때 받은 퇴직금을 깨서 쓰면 노후 연금이 줄어들어요.<br>
+    · 주택연금은 집에 살면서 집을 담보로 평생 연금을 받는 제도예요.</details></div>`;
+}
+
 /* ================= 월말 ================= */
 function endMonth(){
   const c = CO[S.co];
-  const salary = S.unpaid ? 0 : famInit().leave>0 ? leavePay() : Math.round(PAY[S.lv]*c.payMul), live = living() + houseCost(), rentPay = homePay();
+  const salary = S.unpaid ? 0 : S.retired ? (S.retInc||0) + (S.age>=65?npEst():0) : famInit().leave>0 ? leavePay() : Math.round(PAY[S.lv]*c.payMul), live = living() + houseCost(), rentPay = homePay();
   S.unpaid = 0; S.drinks = 0;
   S.money += salary - live - rentPay;
   S.stamina = clamp(S.stamina + (S.cond&&S.cond.insomnia ? 10 : 25));
@@ -1737,7 +1853,7 @@ function endMonth(){
   S.rep[S.co] = clamp(S.rep[S.co]+1);
   S.m++; if(S.m>12){ S.m=1; S.y++; S.age++; }
   const br = S.lv>=3 ? brandMonth() : null;
-  const lnotes = []; DEFER = []; lifeMonth(lnotes); homeMonth(lnotes); invMonth(lnotes); sideMonth(lnotes); carMonth(lnotes); famMonth(lnotes); const later = DEFER; DEFER = null;
+  const lnotes = []; DEFER = []; lifeMonth(lnotes); homeMonth(lnotes); invMonth(lnotes); sideMonth(lnotes); carMonth(lnotes); famMonth(lnotes); retMonth(lnotes, salary); const later = DEFER; DEFER = null;
   sheet({ic:'🗓️', title:`${S.y}년 ${S.m}월 시작`, body:`<table>
     ${br?`<tr><td>담당 브랜드 매출</td><td>${br.total.toFixed(1)}억</td></tr><tr><td>브랜드 성과</td><td>+${br.perf}</td></tr>`:''}
     <tr><td>월급</td><td>+${fmtMoney(salary)}</td></tr>
@@ -1766,7 +1882,7 @@ function endMonth(){
     pickEvent();
   }
   checkPromotion();
-  if(S.age >= 60 && !S.ended) ending('retire');
+  if(S.age >= 60 && !S.retired) retireFlow(false);
   render();
 }
 
@@ -1805,6 +1921,7 @@ function switchCo(c, lv, how){
   if(!S.companies.includes(c)) S.companies.push(c);
   S.best = Math.max(S.best, lv);
   addHist(`${CO[prev].name} → ${CO[c].name} ${title()} ${how||'이직'}`);
+  irpSheet();
   tab = 'work';
   setTimeout(confetti, 200);
   if(lv===8 && !S.ended) ending('top');
@@ -1889,6 +2006,7 @@ function ending(kind){
     <tr><td>투자 평가액</td><td>${fmtMoney(invValue())}</td></tr>
     <tr><td>순자산</td><td>${fmtMoney(netWorth())}</td></tr>
     <tr><td>차</td><td>${S.car?CARS[S.car.k].ic+' '+CARS[S.car.k].nm:'뚜벅이'}</td></tr>
+    ${S.retGrade?`<tr><td>노후</td><td>${S.retGrade}</td></tr>`:''}
     <tr><td>부업으로 번 돈</td><td>${fmtMoney(sideInit().tot)}</td></tr>
     <tr><td>사랑</td><td>${S.love?(S.love.stage==='married'?`${S.love.nm}님과 결혼 ${Math.floor(S.love.mo/12)}년차`:`${S.love.nm}님과 ${STAGE_TXT[S.love.stage]}`):'싱글'}${S.kids?` · 아이 ${S.kids}명`:''}</td></tr>
     ${famInit().kids.length?`<tr><td>아이들</td><td>${famInit().kids.map(k=>`${k.nm}(${kidY(k)}살${k.res?' · '+k.res:''})`).join(', ')}</td></tr>`:''}
@@ -1917,6 +2035,7 @@ $('main').addEventListener('click', e=>{
   const sd = e.target.closest('[data-side]'); if(sd) return sideSheet(sd.dataset.side);
   if(e.target.id==='declareBtn') return declareSide();
   if(e.target.id==='carBtn') return carSheet();
+  if(e.target.closest('#privBtn')){ const R=retInit(); R.privM=PRIV_STEPS[(PRIV_STEPS.indexOf(R.privM)+1)%PRIV_STEPS.length]; render(); return toast(`연금 납입 월 ${R.privM}만`); }
   if(e.target.closest('#famPlay')) return famPlay();
   if(e.target.closest('#helperBtn')){ const F=famInit(); F.helper=!F.helper; render(); return toast(F.helper?'등하원 도우미를 구했어요 (월 180만)':'도우미 없이 해 볼게요'); }
   const ed = e.target.closest('[data-edu]'); if(ed){ const k=famInit().kids[+ed.dataset.edu]; k.edu=(k.edu+1)%3; render(); return toast(`${k.nm}: ${EDU_TXT[k.edu]}`); }
