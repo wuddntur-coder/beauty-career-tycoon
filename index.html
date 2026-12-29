@@ -50,7 +50,9 @@ header{position:sticky;top:0;z-index:5;background:rgba(255,253,249,.94);backdrop
 .who .title{font-weight:800;font-size:16px;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.3px}
 .money{text-align:right;font-size:11px;color:var(--sub);white-space:nowrap}
 .money b{display:block;font-size:18px;letter-spacing:-.4px;color:var(--ink);margin-top:2px}
-.bars{display:grid;grid-template-columns:1fr 1fr;gap:13px;margin-top:13px}
+.bars{display:grid;grid-template-columns:1fr 1fr 1fr;gap:11px;margin-top:13px}
+.bar.hp .fill{background:linear-gradient(90deg,#7fb0e8,#3d7bff)}
+#condRow{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}#condRow:empty{display:none}#condRow span{font-size:11px;padding:3px 8px;border-radius:99px;background:#f4efe9;color:var(--ink);font-weight:650}
 .bar{font-size:11px;color:var(--sub);font-weight:600}
 .bar .track{height:8px;background:#eee9e2;border-radius:99px;overflow:hidden;margin-top:6px}
 .bar .fill{height:100%;border-radius:99px;transition:width .35s}
@@ -172,12 +174,14 @@ details.card ul{padding-left:18px;margin:10px 0 0;font-size:13px;line-height:1.6
       <div class="bars">
         <div class="bar st">체력 <span id="stTxt">100</span><div class="track"><div class="fill" id="stFill"></div></div></div>
         <div class="bar sr">스트레스 <span id="srTxt">0</span><div class="track"><div class="fill" id="srFill"></div></div></div>
+        <div class="bar hp">건강 <span id="hpTxt">100</span><div class="track"><div class="fill" id="hpFill"></div></div></div>
       </div>
+      <div id="condRow"></div>
     </header>
     <main id="main"></main>
     <nav id="nav">
       <button data-tab="work" class="on"><span class="ni">💼</span>근무</button>
-      <button data-tab="grow"><span class="ni">🌱</span>자기계발</button>
+      <button data-tab="grow"><span class="ni">💗</span>생활</button>
       <button data-tab="move"><span class="ni">🚪</span>이직</button>
       <button data-tab="brand"><span class="ni">🏷️</span>브랜드</button>
       <button data-tab="me"><span class="ni">📋</span>내 정보</button>
@@ -272,6 +276,9 @@ const ACTIONS = [
   {id:'lead', tier:'grow', ic:'🎓', nm:'리더십 교육', st:-5, sr:2, money:-30, g:{lead:4}, d:'리더십 +4 · 30만', minLv:2},
   {id:'mba', tier:'grow', ic:'🏛️', nm:'야간 MBA', st:-12, sr:8, money:-120, g:{know:3,lead:4,net:3,eng:2}, d:'여러 능력↑ · 120만', minLv:4},
   {id:'rest', tier:'grow', ic:'🛌', nm:'푹 쉬기', st:35, sr:-20, d:'체력 +35 스트레스 −20'},
+  {id:'gym', tier:'grow', ic:'🏋️', nm:'운동·필라테스', st:-5, sr:-10, money:-15, hp:8, d:'건강 +8 · 15만'},
+  {id:'doctor', tier:'grow', ic:'🏥', nm:'병원 진료', sr:-3, money:-15, hp:5, cure:true, d:'질병 1개 치료 · 15만'},
+  {id:'hobby', tier:'grow', ic:'🎨', nm:'원데이 클래스', st:-3, sr:-15, money:-10, d:'스트레스 −15 · 가끔 인연이…'},
   {id:'trip', tier:'grow', ic:'✈️', nm:'여행 가기', st:50, sr:-40, money:-150, d:'스트레스 −40 · 150만'}
 ];
 
@@ -285,7 +292,7 @@ function newGame(name){
     stamina:100, stress:10, money:200,
     stats:{know:5, trend:5, lead:0, net:3, eng:5},
     rep:{oy:55, ms:50, sc:50, sp:50}, lastSwitch:-99, companies:['oy'], best:0,
-    hist:[], ended:false};
+    hist:[], ended:false, hp:100, cond:{}, love:null, exes:[], kids:0};
 }
 function save(){ localStorage.setItem(SAVE_KEY, JSON.stringify(S)); }
 function load(){ try{ return JSON.parse(localStorage.getItem(SAVE_KEY)); }catch(e){ return null; } }
@@ -316,6 +323,13 @@ function renderHeader(){
   $('srTxt').textContent = Math.round(S.stress);
   $('stFill').style.width = S.stamina+'%';
   $('srFill').style.width = S.stress+'%';
+  $('hpTxt').textContent = Math.round(S.hp); $('hpFill').style.width = S.hp+'%';
+  const chips = [];
+  if(S.stress>=80) chips.push('⚠️ 스트레스 위험'); else if(S.stress>=60) chips.push('😮‍💨 지침');
+  for(const k of condList()) chips.push(`${COND[k].ic} ${COND[k].nm}`);
+  if(S.love) chips.push(`${S.love.stage==='married'?'💍':'💗'} ${S.love.nm} ${S.love.aff}`);
+  if(S.kids) chips.push(`👶 ${S.kids}`);
+  $('condRow').innerHTML = chips.map(c=>`<span>${c}</span>`).join('');
 }
 
 function promoCard(){
@@ -339,7 +353,8 @@ function fxText(a){
   if(a.sr) parts.push(`스트레스 ${a.sr>0?'+':''}${a.sr}`);
   if(a.money) parts.push(`${fmtMoney(-a.money)} 지출`);
   if(a.rep) parts.push(`평판 +${a.rep}`);
-  return parts.join(' · ');
+  if(a.hp) parts.push(`건강 +${a.hp}`);
+  return a.cure||a.id==='hobby' ? a.d : parts.join(' · ');
 }
 function actBtn(a){
   const dis = S.ap<=0 || (a.money && S.money < -a.money);
@@ -364,7 +379,12 @@ function renderWork(){
 }
 function renderGrow(){
   const acts = ACTIONS.filter(a=>a.tier==='grow' && (a.minLv||0)<=S.lv);
-  return apRow() + `<div class="section-label">자기계발 · 휴식</div><div class="grid">${acts.map(actBtn).join('')}</div>` + endBtn();
+  const self = acts.filter(a=>!['gym','doctor','hobby','rest','trip'].includes(a.id)), care = acts.filter(a=>['gym','doctor','hobby','rest','trip'].includes(a.id));
+  return apRow() + renderHealth() +
+    `<div class="section-label">몸·마음 관리</div><div class="grid">${care.map(actBtn).join('')}</div>
+     <button class="btn ghost" id="drinkBtn" style="margin-bottom:6px">⚡ 에너지 드링크<small style="display:block;font-size:11px;font-weight:500;color:var(--sub)">행동 안 씀 · 월 2번 · 체력 +20 · 스트레스 +5 · 건강 −3</small></button>` +
+    `<div class="section-label">연애</div>` + renderLove() +
+    `<div class="section-label">자기계발</div><div class="grid">${self.map(actBtn).join('')}</div>` + endBtn();
 }
 
 function offerFor(c){
@@ -424,7 +444,8 @@ function toast(msg){
   while($('toast').children.length>3) $('toast').firstChild.remove();
 }
 const queue = [];
-function sheet(spec){ queue.push(spec); if(queue.length===1) showSheet(); }
+let DEFER = null;
+function sheet(spec){ if(DEFER){ DEFER.push(spec); return; } queue.push(spec); if(queue.length===1) showSheet(); }
 function showSheet(){
   const s = queue[0]; if(!s){ $('sheetWrap').classList.remove('show'); return; }
   $('sheet').innerHTML = `<div class="sic">${s.ic||''}</div><h2>${s.title}</h2><div class="sbody">${s.body||''}</div>
@@ -465,7 +486,8 @@ function doAction(id){
   if(a.perf){
     let p = a.perf * c.perfMul * (1 + (a.ps ? S.stats[a.ps] : 0)/200);
     if(S.stamina < 30) p *= .6;
-    if(S.stress > 80) p *= .7;
+    if(S.stress > 80) p *= .7; else if(S.stress >= 60) p *= .9;
+    if(S.cond && S.cond.skin && ['floor','consult'].includes(a.id)) p *= .8;
     p = Math.round(p); S.prog += p; out.push(`성과 +${p}`);
   }
   if(a.g) for(const [k,v] of Object.entries(a.g)) out.push(`${STAT[k]} +${gainStat(k,v)}`);
@@ -473,6 +495,9 @@ function doAction(id){
   if(a.sr) S.stress = clamp(S.stress + (a.sr>0 ? a.sr*c.stressMul : a.sr));
   if(a.money) S.money += a.money;
   if(a.rep) S.rep[S.co] = clamp(S.rep[S.co]+a.rep);
+  if(a.hp){ S.hp = clamp((S.hp??100)+a.hp); out.push(`건강 +${a.hp}`); }
+  if(a.cure){ const k=condList().find(x=>x!=='impulse')||condList()[0]; if(k){ delete S.cond[k]; out.push(`${COND[k].nm} 치료`); } else out.push('아픈 곳 없음'); }
+  if(id==='hobby' && !S.love && Math.random()<.3){ toast('🎨 클래스에서 말이 잘 통하는 사람을 만났어요'); S.ap++; meet('blind'); S.money+=10; render(); return; }
   if(a.mk){ mkResult(a); render(); return; }
   if(S.stamina<30 && a.perf) out.push('지쳐서 효율↓');
   toast(`${a.ic} ${out.join(' · ') || a.nm}`);
@@ -483,7 +508,8 @@ function mkResult(a){
   const m = a.mk, avg = m.stat.reduce((t,k)=>t+S.stats[k],0)/m.stat.length;
   const chance = Math.min(.85, m.base + avg/160), r = Math.random();
   const kind = r < chance*.5 ? 'big' : r < chance + (1-chance)*.5 ? 'mid' : 'bad';
-  const o = m[kind], c = CO[S.co], lines = [];
+  const o = {...m[kind]}, c = CO[S.co], lines = [];
+  if(S.cond && S.cond.skin && o.perf>0) o.perf = Math.round(o.perf*.8);
   S.mkHits = (S.mkHits||0) + 1;
   if(o.perf){ const p = Math.round(o.perf*(o.perf>0?c.perfMul:1)); S.prog = Math.max(0, S.prog+p); lines.push(`승진 성과 ${p>0?'+':''}${p}`); }
   if(o.rep){ S.rep[S.co] = clamp(S.rep[S.co]+o.rep); lines.push(`회사 평판 ${o.rep>0?'+':''}${o.rep}`); }
@@ -749,33 +775,298 @@ function baSheet(b){
     ]});
 }
 
+/* ================= 생활: 건강 · 연애 ================= */
+const COND = {
+  insomnia:{nm:'불면증', ic:'😵‍💫', d:'월말 체력 회복 25 → 10'},
+  gastritis:{nm:'위염', ic:'🤢', d:'매달 약값 10만'},
+  skin:{nm:'피부 뒤집힘', ic:'😣', d:'뷰티 직원인데… 상담·촬영 성과 −20%'},
+  hair:{nm:'원형탈모', ic:'🫣', d:'매달 스트레스 +3'},
+  impulse:{nm:'보복소비', ic:'🛍️', d:'스트레스 풀려고 매달 20~60만 쇼핑'}
+};
+const condList = () => Object.keys(S.cond||{});
+function addCond(k){ if(!S.cond[k]){ S.cond[k] = 3+Math.floor(Math.random()*3); addHist(`${COND[k].nm} 생김`); return true; } return false; }
+
+const PARTNERS = [
+  {job:'브랜드 마케터', ic:'🧑‍💼', like:'culture'}, {job:'피부과 간호사', ic:'🧑‍⚕️', like:'home'},
+  {job:'카페 사장', ic:'🧑‍🍳', like:'food'}, {job:'게임 개발자', ic:'🧑‍💻', like:'home'},
+  {job:'항공 승무원', ic:'🧑‍✈️', like:'travel'}, {job:'사진작가', ic:'📸', like:'culture'},
+  {job:'헬스 트레이너', ic:'🏋️', like:'travel'}, {job:'은행원', ic:'🏦', like:'food'},
+  {job:'패션 MD', ic:'👗', like:'culture'}, {job:'초등 교사', ic:'🧑‍🏫', like:'food'}
+];
+const NAMES = ['지우','서윤','하준','민서','도윤','예린','시우','채원','이안','다은','주원','유나','건우','소율'];
+const DATES = {
+  food:{ic:'🍝', nm:'맛집 데이트', money:10, aff:7, sr:-6, st:0},
+  culture:{ic:'🎪', nm:'팝업·전시 데이트', money:5, aff:6, sr:-5, st:-3, g:{trend:1}},
+  home:{ic:'🛋️', nm:'집 데이트', money:0, aff:4, sr:-9, st:10},
+  travel:{ic:'✈️', nm:'1박 2일 여행', money:120, aff:14, sr:-25, st:-5},
+  gift:{ic:'🎁', nm:'선물하기', money:30, aff:6, sr:0, st:0}
+};
+const LIKE_TXT = {food:'맛집', culture:'팝업·전시', home:'집에서 쉬기', travel:'여행'};
+const STAGE_TXT = {some:'썸', dating:'연애 중', married:'결혼'};
+const WEDDING = [
+  {nm:'혼인신고만', cost:0, d:'돈은 안 들지만 양가 어른들이 서운해해요', aff:-5, net:0},
+  {nm:'스몰웨딩', cost:1000, d:'가까운 사람만 50명', aff:8, net:2},
+  {nm:'일반 웨딩홀 결혼식', cost:2200, d:'하객 200명 · 축의금으로 800만 돌아와요', aff:12, net:6, back:800}
+];
+
+function makePartner(route){
+  const p = PARTNERS[Math.floor(Math.random()*PARTNERS.length)];
+  const nm = NAMES[Math.floor(Math.random()*NAMES.length)];
+  let aff = 12 + Math.round(Math.random()*18) + Math.round(S.stats.trend/10);
+  if(route==='blind') aff += 6;
+  if(route==='app' && Math.random()<.3) return {fake:true, nm, ...p};
+  return {nm, ...p, aff, stage:'some', mo:0, dates:0, known:false, office:route==='office', co:S.co, fails:0, route};
+}
+function findLove(){
+  if(S.ap<=0) return toast('이번 달 행동을 다 썼어요');
+  sheet({ic:'💘', title:'어디서 만날까요?', body:'행동 1회를 써요. 만나는 곳마다 분위기가 달라요.',
+    btns:[
+      {label:'🥂 친구 소개팅<small>10만 · 첫인상 좋음</small>', fn:()=>meet('blind')},
+      {label:'📱 데이팅 앱<small>무료 · 가끔 사진과 딴판</small>', fn:()=>meet('app')},
+      {label:'🏬 회사 동료<small>무료 · 사내연애, 소문 주의</small>', fn:()=>meet('office')},
+      {label:'취소', cls:'ghost'}]});
+}
+function meet(route){
+  if(S.ap<=0) return '이번 달 행동을 다 썼어요';
+  if(route==='blind'){ if(S.money<10) return '돈이 부족해요'; S.money-=10; }
+  S.ap--;
+  const p = makePartner(route);
+  if(p.fake){ S.stress=clamp(S.stress+5); return '😑 프로필 사진과 완전 다른 사람이 나왔어요… (스트레스 +5)'; }
+  const where = {blind:'친구 소개로', app:'앱에서 매칭돼', office:`${CO[S.co].name} ${['같은 매장','옆 팀','본사'][Math.min(2,Math.floor(S.lv/3))]}에서`}[route];
+  sheet({ic:p.ic, title:`${p.nm} · ${p.job}`, body:`${where} 만났어요. 첫인상 호감도 <b>${p.aff}</b>.<br>취향은 데이트를 해 봐야 알 수 있어요.
+    ${route==='office'?'<p class="memo">사내연애는 소문이 나면 평판이 흔들려요. 헤어지면 매일 마주쳐야 해요.</p>':''}`,
+    btns:[{label:'연락 이어가기 💌', cls:'accent', fn:()=>{ S.love=p; addHist(`${p.nm}(${p.job})과 썸 시작`); return `${p.nm}님과 썸 시작!`; }},
+          {label:'인연이 아닌 듯', cls:'ghost'}]});
+  return null;
+}
+function doDate(k){
+  const L = S.love, d = DATES[k];
+  if(!L) return;
+  if(S.ap<=0) return toast('이번 달 행동을 다 썼어요');
+  if(S.money < d.money) return toast('돈이 부족해요');
+  S.ap--; S.money -= d.money; L.dates++;
+  let aff = d.aff, hit = L.like===k;
+  if(hit) aff = Math.round(aff*1.7);
+  if(S.stress>=80) aff = Math.round(aff*.5);
+  if(S.stamina<20 && k!=='home') aff = Math.round(aff*.6);
+  L.aff = clamp(L.aff + aff);
+  S.stress = clamp(S.stress + d.sr - (L.stage!=='some'?2:0));
+  S.stamina = clamp(S.stamina + d.st);
+  if(d.g) for(const [s,v] of Object.entries(d.g)) gainStat(s,v);
+  let msg = `${d.ic} 호감 +${aff}`;
+  if(hit && !L.known){ L.known=true; msg += ` · ${L.nm}님은 ${LIKE_TXT[L.like]}를 제일 좋아해요!`; }
+  else if(hit) msg += ' · 취향 저격!';
+  if(S.stress>=80) msg += ' · 예민해서 분위기가 별로였어요';
+  toast(msg); render();
+}
+function confess(){
+  const L = S.love; if(S.ap<=0) return toast('이번 달 행동을 다 썼어요');
+  S.ap--;
+  const ok = Math.random() < L.aff/100 + .1;
+  if(ok){ L.stage='dating'; L.mo=0; L.aff=clamp(L.aff+10); addHist(`${L.nm}님과 연애 시작`); setTimeout(confetti,200);
+    sheet({ic:'💞', title:'고백 성공!', body:`${L.nm}님과 사귀게 됐어요.<br>바쁘다고 데이트를 안 하면 호감이 빨리 떨어져요.`, btns:[{label:'좋아요!', cls:'accent'}]}); }
+  else { L.fails++; L.aff=clamp(L.aff-18); S.stress=clamp(S.stress+10);
+    if(L.fails>=2){ S.love=null; addHist(`${L.nm}님에게 두 번 차임`); sheet({ic:'💔', title:'연락이 끊겼어요', body:'두 번째 고백도 거절당했어요. 이번 인연은 여기까지.', btns:[{label:'괜찮아…'}]}); }
+    else sheet({ic:'😢', title:'아직은 아닌가 봐요', body:`"조금 더 알아가고 싶어요." 호감 −18.<br>호감도를 더 올리고 다시 해 보세요. (한 번 더 실패하면 끝)`, btns:[{label:'다시 노력하기'}]}); }
+  render();
+}
+function propose(){
+  const L = S.love; if(S.ap<=0) return toast('이번 달 행동을 다 썼어요');
+  S.ap--;
+  if(Math.random() > .4 + L.aff/150){ L.aff=clamp(L.aff-8); S.stress=clamp(S.stress+8);
+    sheet({ic:'💍', title:'"조금만 더 생각해 볼게"', body:'아직 준비가 안 됐대요. 연애를 더 이어가며 기다려 보세요.', btns:[{label:'알겠어'}]}); render(); return; }
+  sheet({ic:'💍', title:'프로포즈 성공!', body:'결혼식은 어떻게 할까요?<p class="memo">현실 메모: 결혼 서비스(예식장·스드메) 평균 약 2,160만 원(한국소비자원). 신혼집까지 합친 총 결혼비용은 평균 3.6억 원이고 그중 84%가 집값이에요(듀오 2025). 게임에선 집값은 빼고 예식만 계산해요.</p>',
+    btns:WEDDING.map(w=>({label:`${w.nm}<small>${w.cost?fmtMoney(w.cost)+' · ':''}${w.d}</small>`, fn:()=>{
+      if(S.money < w.cost) return `${fmtMoney(w.cost)}이 필요해요. 돈을 더 모아 오세요`;
+      S.money -= w.cost - (w.back||0); L.stage='married'; L.mo=0; L.aff=clamp(L.aff+w.aff); if(w.net) gainStat('net',w.net);
+      addHist(`${L.nm}님과 결혼 (${w.nm})`); setTimeout(confetti,200);
+      sheet({ic:'📝', title:'혼전계약서 쓸까요?', body:'이혼하면 재산을 어떻게 나눌지 미리 정해 두는 거예요.',
+        btns:[{label:'쓴다<small>이혼해도 재산 15%만 나눔 · 호감 −6</small>', fn:()=>{ if(S.love){S.love.prenup=true; S.love.aff=clamp(S.love.aff-6);} return '서로 조금 서먹해졌지만 안전해요'; }},
+              {label:'안 쓴다<small>믿고 간다 · 이혼하면 재산 40% 나눔</small>', fn:()=>'💒 이제 맞벌이라 매달 생활비 부담이 줄어요'}]});
+      return '💒 결혼했어요!'; }}))
+      .concat([{label:'조금 미루기', cls:'ghost'}])});
+  render();
+}
+function breakup(why){
+  const L = S.love; if(!L) return;
+  const st = L.stage; S.love = null; S.exes = (S.exes||[]).concat([L.nm]);
+  let body = why, sr = st==='some'?5:st==='dating'?22:35;
+  if(st==='married'){ const loss = S.money>0 ? Math.round(S.money*(L.prenup?.15:.4)) : 0; S.money -= loss; body += `<br>재산 분할로 ${fmtMoney(loss)}이 나갔어요.`; }
+  if(L.office && L.co===S.co){ sr += 10; body += '<br>사내연애라 매일 마주쳐야 해요… 너무 어색해요.'; }
+  S.stress = clamp(S.stress+sr);
+  addHist(st==='married'?`${L.nm}님과 이혼`:`${L.nm}님과 이별`);
+  sheet({ic:'💔', title:st==='married'?'이혼했어요':st==='some'?'썸이 끝났어요':'헤어졌어요', body:body+`<br>스트레스 +${sr}`, btns:[{label:'…'}]});
+}
+
+const LOVE_EVENTS = [
+  {cond:L=>L.stage!=='some' && (L.neglect||0)>0, ic:'🎂', t:L=>`${L.nm}님 생일을 잊었어요`, b:'요즘 일에만 빠져 있었더니…',
+    c:[{l:'지금이라도 선물 (30만)', f:L=>{S.money-=30;L.aff=clamp(L.aff+2);return '늦었지만 마음은 전해졌어요';}},
+       {l:'미안하다고만 한다', f:L=>{L.aff=clamp(L.aff-12);return '많이 서운해해요 (호감 −12)';}}]},
+  {cond:L=>true, ic:'📞', t:'데이트 날 회사 긴급 호출', b:'오늘 약속이 있는데 회사에서 급한 일이 터졌대요.',
+    c:[{l:'회사로 간다', f:L=>{S.prog+=15;L.aff=clamp(L.aff-12);return '성과 +15, 연인은 많이 서운해해요';}},
+       {l:'약속을 지킨다', f:L=>{L.aff=clamp(L.aff+8);S.rep[S.co]=clamp(S.rep[S.co]-2);return '감동했대요 (호감 +8, 평판 −2)';}}]},
+  {cond:L=>L.office && L.co===S.co && L.stage!=='married', ic:'🗣️', t:'사내 소문', b:'둘이 사귄다는 소문이 회사에 쫙 퍼졌어요.',
+    c:[{l:'공개 연애 선언', f:L=>{L.aff=clamp(L.aff+8);S.rep[S.co]=clamp(S.rep[S.co]-3);return '당당해서 좋대요 (평판 −3)';}},
+       {l:'끝까지 아니라고 한다', f:L=>{S.stress=clamp(S.stress+8);L.aff=clamp(L.aff-6);return '숨기느라 피곤해요';}}]},
+  {cond:L=>L.stage!=='some', ic:'😒', t:'질투', b:'"요즘 회식 때 그 동료랑 너무 친해 보이던데?"',
+    c:[{l:'차분히 해명한다', f:L=>{L.aff=clamp(L.aff+3);return '오해가 풀렸어요';}},
+       {l:'"일인데 왜 그래?"', f:L=>{L.aff=clamp(L.aff-10);S.stress=clamp(S.stress+5);return '크게 싸웠어요 (호감 −10)';}}]},
+  {cond:L=>L.stage==='dating' && L.mo>=6, ic:'🏡', t:'부모님께 인사', b:'부모님께 인사드리러 가자고 해요.',
+    c:[{l:'정장 입고 선물 준비 (20만)', f:L=>{S.money-=20;L.aff=clamp(L.aff+10);return '부모님이 마음에 들어 하셨어요 (호감 +10)';}},
+       {l:'아직은 부담스러워', f:L=>{L.aff=clamp(L.aff-8);return '"우리 미래 생각은 해?" (호감 −8)';}}]},
+  {cond:L=>L.stage!=='some', ic:'🤗', t:'고생했다며 도시락', b:`힘들어 보인다고 연인이 직접 도시락을 싸 왔어요.`,
+    c:[{l:'고마워!', f:L=>{S.stress=clamp(S.stress-12);L.aff=clamp(L.aff+3);return '스트레스 −12';}}]},
+  {cond:L=>L.stage==='married' && (S.kids||0)<2, ic:'👶', t:'아이 계획', b:'"우리도 아이 가질까?"',
+    c:[{l:'좋아, 준비하자', f:L=>{S.kids=(S.kids||0)+1;L.aff=clamp(L.aff+10);addHist('아이가 태어났어요');return '👶 아이가 생겼어요! 생활비↑ 대신 마음이 든든해요';}},
+       {l:'커리어가 먼저야', f:L=>{L.aff=clamp(L.aff-6);return '조금 서운해해요';}}]},
+  {cond:L=>(S.exes||[]).length>0, ic:'📩', t:'전 연인의 연락', b:'"자니…?" 예전 연인에게서 연락이 왔어요.',
+    c:[{l:'바로 차단', f:L=>{L.aff=clamp(L.aff+4);return '깔끔하게 정리했어요';}},
+       {l:'답장해 본다', f:L=>{if(Math.random()<.5){L.aff=clamp(L.aff-20);return '연인한테 들켰어요! (호감 −20)';}return '별일 없이 지나갔어요';}}]}
+];
+const SLIPS = [
+  {ic:'😡', t:'손님에게 짜증을 냈어요', f:()=>{S.rep[S.co]=clamp(S.rep[S.co]-4);S.prog=Math.max(0,S.prog-10);return '불친절 민원이 들어왔어요. 평판 −4, 성과 −10';}},
+  {ic:'🧾', t:'발주 숫자를 잘못 넣었어요', f:()=>{S.prog=Math.max(0,S.prog-20);return '재고가 산더미예요. 성과 −20';}},
+  {ic:'⏰', t:'알람을 못 듣고 지각했어요', f:()=>{S.rep[S.co]=clamp(S.rep[S.co]-2);return '팀장님 표정이 안 좋아요. 평판 −2';}},
+  {ic:'📵', t:'하루 잠수를 탔어요', f:()=>{S.rep[S.co]=clamp(S.rep[S.co]-6);S.stress=clamp(S.stress-10);return '연락을 다 끄고 사라졌어요. 평판 −6, 스트레스 −10';}},
+  {ic:'🍻', t:'친구 약속을 또 펑크 냈어요', f:()=>{S.stats.net=Math.max(0,S.stats.net-3);return '친구들이 연락을 덜 해요. 인맥 −3';}},
+  {ic:'💢', t:'연인에게 화풀이했어요', f:()=>{ if(!S.love) return null; S.love.aff=clamp(S.love.aff-12);return `${S.love.nm}님이 상처받았어요. 호감 −12`;}}
+];
+
+function lifeMonth(notes){
+  if(S.hp==null) S.hp=100; if(!S.cond) S.cond={};
+  // 건강
+  let dh = S.stress>=85 ? -7 : S.stress>=70 ? -4 : 2;
+  if(S.stamina<20) dh -= 3;
+  if(S.love && S.love.stage==='married') dh += 1;
+  S.hp = clamp(S.hp + dh);
+  if(dh<0) notes.push(`🩺 스트레스가 높아 건강 ${dh}`);
+  // 질병·습관
+  for(const k of condList()){
+    if(k==='gastritis'){ S.money-=10; }
+    if(k==='hair'){ S.stress=clamp(S.stress+3); }
+    if(k==='impulse'){ const v=20+Math.floor(Math.random()*41); S.money-=v; S.stress=clamp(S.stress-3); notes.push(`🛍️ 스트레스 쇼핑 −${v}만`); }
+    if(S.stress<60){ S.cond[k]--; if(S.cond[k]<=0){ delete S.cond[k]; notes.push(`✨ ${COND[k].nm}이(가) 나았어요`); } }
+  }
+  if(S.stress>=70 && condList().length<3 && Math.random()<.3){
+    const k = Object.keys(COND).filter(x=>!S.cond[x])[Math.floor(Math.random()*(5-condList().length))];
+    if(k && addCond(k)) sheet({ic:COND[k].ic, title:`${COND[k].nm}이(가) 생겼어요`, body:`스트레스가 오래 쌓인 탓이에요.<br><b>${COND[k].d}</b><br><br>스트레스를 60 아래로 낮추면 몇 달 뒤 나아요. 생활 탭의 '병원 진료'로 바로 고칠 수도 있어요.`, btns:[{label:'관리할게요'}]});
+  }
+  // 극심한 스트레스 → 실수
+  if(S.stress>=85 && Math.random()<.4){
+    const s = SLIPS.filter(x=>x.t!=='연인에게 화풀이했어요'||S.love)[Math.floor(Math.random()*(S.love?6:5))];
+    const r = s.f(); if(r){ addHist(s.t); sheet({ic:s.ic, title:s.t, body:`스트레스가 너무 높아 실수했어요.<br>${r}`, btns:[{label:'정신 차리자'}]}); }
+  }
+  // 건강 위기
+  if(S.hp<=0){
+    S.hp=45; S.prog=Math.floor(S.prog*.5); S.money-=500; S.stress=50; S.stamina=60;
+    S.m+=1; if(S.m>12){S.m-=12;S.y++;S.age++;} S.total+=1;
+    addHist('과로로 쓰러져 응급실행');
+    sheet({ic:'🚑', title:'과로로 쓰러졌어요', body:'매장에서 쓰러져 응급실에 실려 갔어요.<table><tr><td>병원비</td><td>−500만</td></tr><tr><td>입원</td><td>1개월</td></tr><tr><td>승진 성과</td><td>절반</td></tr></table>', btns:[{label:'몸부터 챙길게요'}]});
+  } else if(S.hp<=25 && !S.warned){
+    S.warned = true;
+    sheet({ic:'🏥', title:'의사의 경고', body:`건강이 ${S.hp}까지 떨어졌어요. "이대로면 쓰러집니다."`,
+      btns:[{label:'질병휴직 1개월<small>무급(다음 달 월급 없음) · 진단서 필요 · 건강 +40 · 질병 모두 치료</small>', fn:()=>{ S.unpaid=1; S.money-=30; S.hp=clamp(S.hp+40); S.cond={}; S.stress=clamp(S.stress-35); S.ap=1; S.prog=Math.floor(S.prog*.8); addHist('질병휴직'); return '다음 달 행동 1회만 가능, 몸은 회복됐어요'; }},
+            {label:'버틴다', cls:'ghost', fn:()=>'건강 0이 되면 쓰러져요'}]});
+  }
+  if(S.hp>40) S.warned = false;
+  // 연애
+  const L = S.love;
+  if(L){
+    L.mo++;
+    let dec = {some:5, dating:4, married:3}[L.stage];
+    if(L.dates===0){
+      L.neglect = (L.neglect||0)+1; dec += 4;
+      if(L.neglect>=3){ dec += 25; L.neglect=0; notes.push(`💥 서운함 폭탄이 터졌어요! ${L.nm}님 호감 크게 하락`); addHist(`${L.nm}님과 크게 싸움`); }
+      else if(L.neglect===2) notes.push(`💣 ${L.nm}님 서운함이 쌓이고 있어요. 다음 달도 데이트 안 하면 터져요!`);
+      else notes.push(`💭 ${L.nm}님: "요즘 너무 바빠 보여…"`);
+    } else L.neglect = 0;
+    if(S.stress>=80) dec += 4;
+    if(L.office && L.co!==S.co) dec -= 1;
+    L.aff = clamp(L.aff - dec); L.dates = 0;
+    if(L.stage!=='some' && L.aff>=70){ S.stress=clamp(S.stress-4); notes.push(`💗 ${L.nm}님 덕분에 힘이 나요 (스트레스 −4)`); }
+    if(L.aff<=0) breakup(L.stage==='married'?'오랫동안 대화가 없었어요. 결국 이혼 서류에 도장을 찍었어요.':L.stage==='dating'?`"우리 그만하자." ${L.nm}님이 이별을 말했어요.`:'답장이 점점 늦어지더니 연락이 끊겼어요.');
+    else if(Math.random()<.3){
+      const pool = LOVE_EVENTS.filter(e=>e.cond(L)); const e = pool[Math.floor(Math.random()*pool.length)];
+      if(e) sheet({ic:e.ic, title:typeof e.t==='function'?e.t(L):e.t, body:e.b, btns:e.c.map(x=>({label:x.l, fn:()=>S.love?x.f(S.love):null}))});
+    }
+  }
+}
+const houseCost = () => (S.love&&S.love.stage==='married' ? -110 : 0) + (S.kids||0)*80;
+
+function renderLove(){
+  const L = S.love;
+  if(!L) return `<div class="card"><h3>💘 연애</h3><div style="font-size:13px;color:var(--sub);line-height:1.6">지금은 싱글이에요.${(S.exes||[]).length?` (지난 인연 ${S.exes.length}명)`:''}<br>연인이 있으면 스트레스가 잘 풀리지만, 바빠서 소홀하면 떠나요.</div>
+    <button class="btn accent" id="findLove" ${S.ap<=0?'disabled':''} style="margin-top:10px">새 인연 찾기 · 행동 1회</button></div>`;
+  const dates = Object.entries(DATES).map(([k,d])=>{
+    const dis = S.ap<=0 || S.money<d.money;
+    const star = L.known && L.like===k ? ' ⭐' : '';
+    return `<button class="act" data-date="${k}" ${dis?'disabled':''}><span class="ic">${d.ic}</span><span class="nm">${d.nm}${star}</span><span class="fx">호감 +${d.aff}${d.money?' · '+fmtMoney(d.money):''}${d.sr?' · 스트레스 '+d.sr:''}</span></button>`;
+  }).join('');
+  const canProp = L.stage==='dating' && L.mo>=12 && L.aff>=70;
+  return `<div class="card"><h3>${L.ic} ${L.nm} <span class="chip" style="font-size:11px">${L.job}</span> <span class="chip ok" style="font-size:11px">${STAGE_TXT[L.stage]}${L.stage!=='some'?' '+L.mo+'개월':''}</span>${L.office&&L.co===S.co?' <span class="chip" style="font-size:11px">사내</span>':''}</h3>
+    <div class="stat"><span>호감</span><div class="track"><div class="fill" style="width:${L.aff}%;background:${L.aff<30?'var(--bad)':'#e86a92'}"></div></div><b>${L.aff}</b></div>
+    <div style="font-size:12px;color:var(--sub);line-height:1.6">취향: ${L.known?LIKE_TXT[L.like]+' ⭐':'아직 몰라요 · 데이트하며 알아가요'}<br>${(L.neglect||0)>=2?'<b style="color:var(--bad)">💣 서운함 폭탄 직전! 이번 달 꼭 데이트하세요</b>':(L.neglect||0)===1?'💭 지난달 데이트를 못 해서 조금 서운해해요':'한 달 동안 데이트를 안 하면 호감이 크게 떨어져요.'}${L.stage==='dating'&&!canProp?`<br>💍 프로포즈: 연애 12개월 + 호감 70 이상`:''}</div></div>
+    <div class="grid">${dates}</div>
+    ${L.stage==='some'?`<button class="btn accent" id="confess" ${S.ap<=0?'disabled':''}>고백하기 · 성공 확률 약 ${Math.min(100,L.aff+10)}%</button>`:''}
+    ${canProp?`<button class="btn accent" id="propose" ${S.ap<=0?'disabled':''}>💍 프로포즈하기</button>`:''}
+    <button class="btn ghost" id="breakBtn" style="margin-top:6px">${L.stage==='married'?'이혼하기':'관계 정리하기'}</button>`;
+}
+function renderHealth(){
+  const cl = condList();
+  return `<div class="card"><h3>🩺 건강 ${Math.round(S.hp)}</h3>
+    ${stressBadge()}
+    <div style="font-size:12px;color:var(--sub);line-height:1.6;margin-top:6px">스트레스 70 이상이 이어지면 건강이 깎이고 병이 생겨요. 85 이상이면 실수가 잦아지고, 건강 0이면 쓰러져요.</div>
+    ${cl.length?`<div class="chips" style="margin-top:8px">${cl.map(k=>`<span class="chip no">${COND[k].ic} ${COND[k].nm} · ${COND[k].d}</span>`).join('')}</div>`:'<div class="chips" style="margin-top:8px"><span class="chip ok">아픈 곳 없음</span></div>'}</div>`;
+}
+
+function stressBadge(){
+  if(S.stress>=90) return '<span class="chip no">🥀 번아웃 직전 · 성과 −30%</span>';
+  if(S.stress>=80) return '<span class="chip no">⚠️ 위험 · 성과 −30% · 실수 잦음</span>';
+  if(S.stress>=60) return '<span class="chip">😮‍💨 지침 · 성과 −10%</span>';
+  return '<span class="chip ok">🙂 컨디션 괜찮음</span>';
+}
+function energyDrink(){
+  if((S.drinks||0)>=2) return toast('이번 달엔 그만 마셔요. 심장이 두근거려요');
+  S.drinks=(S.drinks||0)+1; S.stamina=clamp(S.stamina+20); S.stress=clamp(S.stress+5); S.hp=clamp((S.hp??100)-3);
+  toast('⚡ 체력 +20 · 스트레스 +5 · 건강 −3'); render();
+}
+
 /* ================= 월말 ================= */
 function endMonth(){
   const c = CO[S.co];
-  const salary = Math.round(PAY[S.lv]*c.payMul), live = living();
+  const salary = S.unpaid ? 0 : Math.round(PAY[S.lv]*c.payMul), live = living() + houseCost();
+  S.unpaid = 0; S.drinks = 0;
   S.money += salary - live;
-  S.stamina = clamp(S.stamina + 25);
+  S.stamina = clamp(S.stamina + (S.cond&&S.cond.insomnia ? 10 : 25));
   S.stress = clamp(S.stress - 6 + (S.money<0?6:0));
   S.mir++; S.total++; S.ap = 3;
   S.rep[S.co] = clamp(S.rep[S.co]+1);
   S.m++; if(S.m>12){ S.m=1; S.y++; S.age++; }
   const br = S.lv>=3 ? brandMonth() : null;
+  const lnotes = []; DEFER = []; lifeMonth(lnotes); const later = DEFER; DEFER = null;
   sheet({ic:'🗓️', title:`${S.y}년 ${S.m}월 시작`, body:`<table>
     ${br?`<tr><td>담당 브랜드 매출</td><td>${br.total.toFixed(1)}억</td></tr><tr><td>브랜드 성과</td><td>+${br.perf}</td></tr>`:''}
     <tr><td>월급</td><td>+${fmtMoney(salary)}</td></tr>
-    <tr><td>생활비</td><td>−${fmtMoney(live)}</td></tr>
+    <tr><td>생활비${S.love&&S.love.stage==='married'?' (맞벌이)':''}</td><td>${live>=0?'−':'+'}${fmtMoney(Math.abs(live))}</td></tr>
     <tr><td>잔고</td><td>${fmtMoney(S.money)}</td></tr></table>
     ${S.money<0?'<p style="color:var(--bad)">통장이 마이너스예요. 스트레스가 더 쌓여요.</p>':''}
     ${br&&br.notes.length?`<p class="memo">${br.notes.join('<br>')}</p>`:''}
+    ${lnotes.length?`<p class="memo">${lnotes.join('<br>')}</p>`:''}
     ${saleMonth()?`<p class="memo">🔥 이번 달은 ${CO[S.co].sale} 달이에요. '세일 집중' 브랜드 매출이 크게 뛰어요.</p>`:''}`,
     btns:[{label:'확인', cls:'accent'}]});
+  later.forEach(x=>sheet(x));
   if(br) brandEvents();
 
   if(S.stress >= 100){
-    S.stress = 45; S.prog = Math.floor(S.prog*.5); S.stamina = 70;
+    S.stress = 45; S.prog = Math.floor(S.prog*.5); S.stamina = 70; S.hp = clamp((S.hp??100)-15);
     S.m += 2; if(S.m>12){ S.m-=12; S.y++; S.age++; } S.total += 2;
+    S.rep[S.co] = clamp(S.rep[S.co]-5); S.stats.net = Math.max(0, S.stats.net-4);
+    const lost = ['승진 성과 절반','2개월(무급 휴직)','건강 −15','회사 평판 −5','인맥 −4 (연락이 끊긴 사람들)'];
+    if(S.love){ S.love.aff = clamp(S.love.aff-20); lost.push(`${S.love.nm}님 호감 −20`); }
     addHist('번아웃으로 2개월 휴직');
-    sheet({ic:'🥀', title:'번아웃이 왔어요', body:'2개월 동안 휴직했어요. 쌓아둔 승진 성과가 절반으로 줄었어요.<br>스트레스 관리도 실력이에요.', btns:[{label:'다시 힘내기'}]});
+    sheet({ic:'🥀', title:'번아웃이 왔어요', body:`아무것도 할 수 없어 2개월 동안 쉬었어요.<table>${lost.map(x=>`<tr><td>잃은 것</td><td>${x}</td></tr>`).join('')}</table>
+      <p class="memo">현실 메모: 직장인 10명 중 7명이 번아웃을 겪어 봤대요(잡코리아 2024). 질병휴직은 보통 병원 진단서가 필요하고 무급인 경우가 많아요.</p>`, btns:[{label:'다시 힘내기'}]});
+    if(S.love && S.love.aff<=0) breakup('힘든 시기에 서로 너무 지쳐 버렸어요.');
   } else if(Math.random() < .6){
     pickEvent();
   }
@@ -898,7 +1189,9 @@ function ending(kind){
   const body = `<p style="text-align:center">${top?`${S.age}세, <b>${CO[S.co].name} ${title()}</b> 자리에 올랐어요.`:`${S.age}세, ${CO[S.co].name} <b>${title()}</b>(으)로 은퇴했어요.`}</p>
     <table><tr><td>근무 기간</td><td>${Math.floor(S.total/12)}년 ${S.total%12}개월</td></tr>
     <tr><td>거쳐 간 회사</td><td>${S.companies.map(c=>CO[c].name).join(', ')}</td></tr>
-    <tr><td>모은 돈</td><td>${fmtMoney(S.money)}</td></tr></table>`;
+    <tr><td>모은 돈</td><td>${fmtMoney(S.money)}</td></tr>
+    <tr><td>사랑</td><td>${S.love?(S.love.stage==='married'?`${S.love.nm}님과 결혼 ${Math.floor(S.love.mo/12)}년차`:`${S.love.nm}님과 ${STAGE_TXT[S.love.stage]}`):'싱글'}${S.kids?` · 아이 ${S.kids}명`:''}</td></tr>
+    <tr><td>건강</td><td>${Math.round(S.hp)}${S.hp<40?' (몸이 많이 상했어요)':''}</td></tr></table>`;
   sheet({ic:top?'👑':'🌅', title:top?'회장 엔딩':'은퇴 엔딩', body,
     btns:[{label:'결과 복사하기', fn:()=>{navigator.clipboard?.writeText(`뷰티 커리어 타이쿤: ${S.name}, ${S.age}세에 ${CO[S.co].name} ${title()} 달성! (${S.companies.length}개 회사 경험)`);return '복사했어요';}},
           {label:'계속 경영하기', cls:'ghost'},
@@ -917,6 +1210,13 @@ $('main').addEventListener('click', e=>{
   }
   const bc = e.target.closest('[data-brand]'); if(bc) return brandSheet(+bc.dataset.brand);
   if(e.target.id==='endMonth') return endMonth();
+  const dt = e.target.closest('[data-date]'); if(dt && !dt.disabled) return doDate(dt.dataset.date);
+  if(e.target.id==='findLove') return findLove();
+  if(e.target.id==='confess') return confess();
+  if(e.target.id==='propose') return propose();
+  if(e.target.closest('#drinkBtn')) return energyDrink();
+  if(e.target.id==='breakBtn') return sheet({ic:'💔', title:'정말 정리할까요?', body:'스트레스가 크게 오르고, 결혼했다면 재산을 나눠야 해요.',
+    btns:[{label:'정리한다', fn:()=>{ breakup('대화 끝에 각자의 길을 가기로 했어요.'); return null; }},{label:'취소', cls:'ghost'}]});
   if(e.target.id==='resetBtn') return sheet({ic:'⚠️', title:'처음부터 다시?', body:'지금 커리어가 모두 지워져요.',
     btns:[{label:'다시 시작', cls:'accent', fn:()=>{localStorage.removeItem(SAVE_KEY);location.reload();}},{label:'취소', cls:'ghost'}]});
 });
@@ -930,14 +1230,14 @@ function enterGame(){
 }
 const saved = load();
 if(saved && saved.name){ $('continueBtn').style.display='block'; $('continueBtn').textContent=`이어하기 · ${saved.name} (${CO[saved.co].titles[saved.lv]})`; }
-$('continueBtn').onclick = ()=>{ S = saved; enterGame(); };
+$('continueBtn').onclick = ()=>{ S = saved; S.hp??=100; S.cond??={}; S.exes??=[]; S.love??=null; S.kids??=0; enterGame(); };
 $('startBtn').onclick = ()=>{
   const n = $('nameInput').value.trim() || '김뷰티';
   S = newGame(n);
   addHist('올리브영 뷰티 어드바이저(파트)로 첫 출근');
   enterGame();
   sheet({ic:'🧴', title:'첫 출근!', body:`${n}님, 올리브영 매장 파트타이머로 일을 시작해요.<br><br>
-    • 한 달에 <b>행동 3번</b>을 하고 마감해요<br>• 성과·근속·능력치가 차면 <b>자동 승진</b><br>• 스트레스 100이면 번아웃 휴직<br>• 힘들면 <b>이직</b> 탭에서 다른 회사로`,
+    • 한 달에 <b>행동 3번</b>을 하고 마감해요<br>• 성과·근속·능력치가 차면 <b>자동 승진</b><br>• 스트레스가 쌓이면 <b>병·실수·번아웃</b>, 연인도 떠나요<br>• <b>생활</b> 탭에서 건강 관리와 연애<br>• 힘들면 <b>이직</b> 탭에서 다른 회사로`,
     btns:[{label:'시작하기', cls:'accent'}]});
 };
 </script>
