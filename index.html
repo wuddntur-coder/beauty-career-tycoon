@@ -384,7 +384,7 @@ function renderGrow(){
   return apRow() + renderHealth() +
     `<div class="section-label">몸·마음 관리</div><div class="grid">${care.map(actBtn).join('')}</div>
      <button class="btn ghost" id="drinkBtn" style="margin-bottom:6px">⚡ 에너지 드링크<small style="display:block;font-size:11px;font-weight:500;color:var(--sub)">행동 안 씀 · 월 2번 · 체력 +20 · 스트레스 +5 · 건강 −3</small></button>` +
-    `<div class="section-label">연애</div>` + renderLove() +
+    `<div class="section-label">연애</div>` + renderLove() + renderFam() +
     `<div class="section-label">부업 · N잡</div>` + renderSide() +
     `<div class="section-label">자기계발</div><div class="grid">${self.map(actBtn).join('')}</div>` + endBtn();
 }
@@ -918,8 +918,8 @@ const LOVE_EVENTS = [
        {l:'아직은 부담스러워', f:L=>{L.aff=clamp(L.aff-8);return '"우리 미래 생각은 해?" (호감 −8)';}}]},
   {cond:L=>L.stage!=='some', ic:'🤗', t:'고생했다며 도시락', b:`힘들어 보인다고 연인이 직접 도시락을 싸 왔어요.`,
     c:[{l:'고마워!', f:L=>{S.stress=clamp(S.stress-12);L.aff=clamp(L.aff+3);return '스트레스 −12';}}]},
-  {cond:L=>L.stage==='married' && (S.kids||0)<2, ic:'👶', t:'아이 계획', b:'"우리도 아이 가질까?"',
-    c:[{l:'좋아, 준비하자', f:L=>{S.kids=(S.kids||0)+1;L.aff=clamp(L.aff+10);addHist('아이가 태어났어요');return '👶 아이가 생겼어요! 생활비↑ 대신 마음이 든든해요';}},
+  {cond:L=>L.stage==='married' && (S.kids||0)<3 && !famInit().preg, ic:'👶', t:'아이 계획', b:'"우리, 아이 가질까?"',
+    c:[{l:'좋아, 준비하자', f:L=>{L.aff=clamp(L.aff+10);return startPreg();}},
        {l:'커리어가 먼저야', f:L=>{L.aff=clamp(L.aff-6);return '조금 서운해해요';}}]},
   {cond:L=>(S.exes||[]).length>0, ic:'📩', t:'전 연인의 연락', b:'"자니…?" 예전 연인에게서 연락이 왔어요.',
     c:[{l:'바로 차단', f:L=>{L.aff=clamp(L.aff+4);return '깔끔하게 정리했어요';}},
@@ -993,7 +993,7 @@ function lifeMonth(notes){
     }
   }
 }
-const houseCost = () => (S.love&&S.love.stage==='married' ? -110 : 0) + (S.kids||0)*80;
+const houseCost = () => (S.love&&S.love.stage==='married' ? -110 : 0) + famCost();
 
 function renderLove(){
   const L = S.love;
@@ -1588,23 +1588,160 @@ function renderCar(){
     <div style="font-size:12px;color:var(--sub);margin:-4px 2px 12px">자주 지를수록 기쁨이 줄어요(쾌락 적응). 한 달 쉬면 다시 짜릿해져요.</div>`;
 }
 
+/* ================= 가족 · 육아 ================= */
+const KID_NAMES = ['서준','하윤','도윤','서아','이준','지안','하준','아린','시우','유나'];
+const EDU_TXT = ['사교육 없음','학원 적당히','사교육 올인'];
+function famInit(){
+  if(!S.fam){ S.fam = {kids:[], preg:0, helper:false, leave:0, leaveMo:0};
+    for(let i=0;i<(S.kids||0);i++) S.fam.kids.push({nm:KID_NAMES[i], mo:12+i*24, bond:60, edu:0, res:null}); }
+  return S.fam;
+}
+const kidY = k => Math.floor(k.mo/12);
+function kidStage(k){ const y = kidY(k);
+  return y<1?'👶 영아':y<2?'🍼 돌쟁이':y<6?'🧸 어린이집':y<13?'🎒 초등학생':y<19?'📚 중고생':y<23?'🎓 대학생':'🧳 독립'; }
+function kidCost(k){
+  const y = kidY(k); let c = y<1?90:y<2?80:y<6?50:y<13?60:y<19?80:y<23?90:0;
+  if(y>=6 && y<19) c += [0, y<13?40:60, y<13?120:180][k.edu];
+  return c;
+}
+function kidAid(k){ const y = kidY(k); return (y<1?100:y<2?50:0) + (y<9?10:0); }
+const famCost = () => { const F = famInit(); const young = F.kids.some(k=>kidY(k)<10);
+  return F.kids.reduce((t,k)=>t+kidCost(k)-kidAid(k),0) + (F.helper&&young?180:0) + (F.preg>0?15:0); };
+function leavePay(){ const F = famInit(), sal = Math.round(PAY[S.lv]*CO[S.co].payMul), n = F.leaveMo - F.leave;
+  return n<3 ? Math.min(sal,250) : n<6 ? Math.min(sal,200) : Math.min(Math.round(sal*.8),160); }
+function startPreg(){ const F = famInit(); F.preg = 9; addHist('임신 소식'); return '🤰 9개월 뒤 아기가 태어나요! 매달 병원비 15만'; }
+function birth(){
+  const F = famInit(), nth = F.kids.length, nm = KID_NAMES.find(n=>!F.kids.some(k=>k.nm===n)) || '막내';
+  F.kids.push({nm, mo:0, bond:50, edu:0, res:null}); S.kids = F.kids.length;
+  const gift = nth ? 300 : 200; S.money += gift;
+  addHist(`${nm} 탄생 👶`); setTimeout(confetti,200);
+  sheet({ic:'👶', title:`${nm}이(가) 태어났어요!`, body:`첫만남이용권 <b>+${fmtMoney(gift)}</b> 받았어요.<br>이제 산후조리를 어떻게 할지 정해요.
+    <p class="memo">현실 메모: 출생아 1명당 첫만남이용권(첫째 200만·둘째부터 300만), 0세 부모급여 월 100만·1세 50만, 아동수당 월 10만(만 9세 미만)이 나와요.</p>`,
+    btns:[{label:'산후조리원 일반실 2주<small>300만 · 스트레스 −5</small>', cls:'accent', fn:()=>{ S.money-=300; S.stress=clamp(S.stress-5); return '푹 쉬면서 회복했어요'; }},
+      {label:'산후조리원 특실 2주<small>650만 · 스트레스 −12 · 배우자 호감 +6</small>', fn:()=>{ S.money-=650; S.stress=clamp(S.stress-12); if(S.love) S.love.aff=clamp(S.love.aff+6); return '호텔 같은 조리원이었어요'; }},
+      {label:'집에서 조리<small>돈 0 · 스트레스 +12 · 배우자 호감 −8</small>', fn:()=>{ S.stress=clamp(S.stress+12); if(S.love) S.love.aff=clamp(S.love.aff-8); return '잠을 못 자서 둘 다 예민해졌어요'; }}]});
+  sheet({ic:'🍼', title:'육아휴직 쓸까요?', body:`육아휴직 중에는 월급 대신 <b>육아휴직급여</b>를 받고, 한 달 행동이 1번으로 줄어요. 승진도 사실상 멈춰요.
+    <p class="memo">현실 메모: 육아휴직급여는 첫 3개월 월 최대 250만, 4~6개월 최대 200만, 그 뒤 최대 160만이에요. 직급이 높을수록 "복귀 자리" 눈치가 보이기도 해요.</p>`,
+    btns:[{label:'1년 쓴다<small>아이 유대 +30 · 배우자 호감 +15 · 평판 −' + (S.lv>=5?6:2) + '</small>', cls:'accent', fn:()=>takeLeave(12)},
+      {label:'3개월만 쓴다<small>유대 +12 · 호감 +6</small>', fn:()=>takeLeave(3)},
+      {label:'안 쓰고 바로 일한다<small>호감 −10 · 성과는 지킴</small>', fn:()=>{ if(S.love) S.love.aff=clamp(S.love.aff-10); return '배우자가 많이 서운해해요'; }}]});
+}
+function takeLeave(n){
+  const F = famInit(), k = F.kids[F.kids.length-1];
+  F.leave = n; F.leaveMo = n; k.bond = clamp(k.bond + (n>=12?30:12));
+  if(S.love) S.love.aff = clamp(S.love.aff + (n>=12?15:6));
+  S.rep[S.co] = clamp(S.rep[S.co] - (n>=12 ? (S.lv>=5?6:2) : 0));
+  S.ap = 1; addHist(`육아휴직 ${n}개월`);
+  return `육아휴직 ${n}개월 시작`;
+}
+function famPlay(){
+  if(S.ap<=0) return toast('이번 달 행동을 다 썼어요');
+  const F = famInit(); S.ap--;
+  F.kids.filter(k=>kidY(k)<23).forEach(k=>k.bond=clamp(k.bond+9));
+  S.stress = clamp(S.stress-7); if(S.love && S.love.stage==='married') S.love.aff = clamp(S.love.aff+3);
+  render(); toast('👨‍👩‍👧 가족과 하루를 보냈어요 · 유대 +9 · 스트레스 −7');
+}
+function famMonth(notes){
+  const F = famInit();
+  if(F.leave>0){ F.leave--; if(!F.leave) notes.push('🍼 육아휴직이 끝나 복직했어요'); }
+  if(F.preg>0){ F.preg--; if(!F.preg) birth(); else if(F.preg===3) notes.push('🤰 출산까지 3개월! 아기 용품을 준비해요'); }
+  if(!F.kids.length) return famHoliday(notes);
+  let young = 0;
+  for(const k of F.kids){
+    k.mo++; const y = kidY(k);
+    if(y>=23) continue;
+    if(y<10) young++;
+    k.bond = clamp(k.bond - 3 - (S.stress>70?2:0) - (k.edu===2?2:0) + (F.leave>0?3:0));
+    if(k.mo===19*12 && !k.res) exam(k);
+    if(k.mo===23*12){ addHist(`${k.nm} 독립`); notes.push(`🧳 ${k.nm}이(가) 독립했어요. 양육비가 끝났어요`); }
+  }
+  const sr = (F.helper || reInit().k==='parents') ? 0 : Math.min(4, young*2);
+  if(sr){ S.stress = clamp(S.stress+sr); notes.push(`👨‍👩‍👧 맞벌이 육아로 지쳐요 (스트레스 +${sr})`); }
+  if(young && F.kids.some(k=>kidY(k)<1)) notes.push('💰 부모급여·아동수당이 들어왔어요');
+  if(Math.random()<.14) famEvent();
+  famHoliday(notes);
+}
+function famHoliday(notes){
+  if(!(S.love && S.love.stage==='married') || (S.m!==2 && S.m!==9)) return;
+  const L = S.love;
+  sheet({ic:'🏮', title:`${S.m===2?'설':'추석'} 명절이에요`, body:'양가 어른들께 어떻게 할까요?',
+    btns:[{label:'양가 다 간다<small>용돈·선물 −80만 · 스트레스 +8 · 호감 +5</small>', fn:()=>{ S.money-=80; S.stress=clamp(S.stress+8); L.aff=clamp(L.aff+5); return '운전만 10시간… 그래도 다들 좋아하셨어요'; }},
+      {label:'이번엔 둘이 여행<small>−180만 · 스트레스 −10 · 어른들 서운</small>', fn:()=>{ S.money-=180; S.stress=clamp(S.stress-10); return '오랜만에 푹 쉬었어요. 단톡방은 조용하네요'; }},
+      {label:'일 핑계로 빠진다<small>호감 −8</small>', fn:()=>{ L.aff=clamp(L.aff-8); S.prog+=8; return '배우자 혼자 다녀왔어요… (성과 +8)'; }}]});
+}
+function famEvent(){
+  const F = famInit(), ks = F.kids.filter(k=>kidY(k)<23); if(!ks.length) return;
+  const k = ks[Math.floor(Math.random()*ks.length)], y = kidY(k);
+  if(y<7 && Math.random()<.5) return sheet({ic:'🤒', title:`${k.nm}이(가) 열이 나요`, body:'어린이집에서 전화가 왔어요. "지금 데리러 오셔야 해요."',
+    btns:[{label:'조퇴하고 간다<small>성과 −12 · 유대 +8</small>', fn:()=>{ S.prog=Math.max(0,S.prog-12); k.bond=clamp(k.bond+8); return '회의 중에 뛰쳐나왔어요'; }},
+      ...(S.love&&S.love.stage==='married'?[{label:'배우자에게 부탁<small>배우자 호감 −6</small>', fn:()=>{ S.love.aff=clamp(S.love.aff-6); return '"또 나야?"'; }}]:[]),
+      {label:'병원 동행 서비스<small>−15만</small>', fn:()=>{ S.money-=15; k.bond=clamp(k.bond-3); return '돈으로 해결했어요'; }}]});
+  if(y<2) { S.stress = clamp(S.stress-10); k.bond = clamp(k.bond+5);
+    return sheet({ic:'🥹', title:`${k.nm}의 ${Math.random()<.5?'첫걸음':'첫마디'}!`, body:'오늘의 피로가 싹 사라졌어요.<table><tr><td>스트레스</td><td>−10</td></tr></table>', btns:[{label:'영상 찍어둘 걸!'}]}); }
+  if(y>=3 && y<8) return sheet({ic:'🎭', title:'재롱잔치 vs 중요한 회의', body:`${k.nm}의 재롱잔치가 본부 회의와 겹쳤어요.`,
+    btns:[{label:'재롱잔치 간다<small>유대 +15 · 성과 −12</small>', fn:()=>{ k.bond=clamp(k.bond+15); S.prog=Math.max(0,S.prog-12); return '무대에서 손 흔드는 걸 봤어요 🥹'; }},
+      {label:'회의 간다<small>성과 +10 · 유대 −12</small>', fn:()=>{ S.prog+=10; k.bond=clamp(k.bond-12); return '"엄마아빠만 안 왔어…"'; }}]});
+  if(y>=8 && y<18 && k.edu<2) return sheet({ic:'🏫', title:'"친구들은 다 학원 다녀"', body:`${k.nm}이(가) 학원을 더 보내 달래요.`,
+    btns:[{label:'한 단계 올린다', fn:()=>{ k.edu++; return `${EDU_TXT[k.edu]}로 바꿨어요`; }},
+      {label:'대신 같이 공부해 준다<small>유대 +8 · 스트레스 +5</small>', fn:()=>{ k.bond=clamp(k.bond+8); S.stress=clamp(S.stress+5); return '주말마다 문제집을 같이 풀어요'; }}]});
+  if(y>=13 && y<17) return sheet({ic:'🚪', title:'사춘기가 왔어요', body:`${k.nm}이(가) 방문을 쾅 닫고 대화를 안 해요.`,
+    btns:[{label:'기다려 주고 대화한다<small>스트레스 +6 · 유대 +10</small>', fn:()=>{ S.stress=clamp(S.stress+6); k.bond=clamp(k.bond+10); return '새벽에 라면 먹으며 얘기했어요'; }},
+      {label:'혼낸다<small>유대 −15</small>', fn:()=>{ k.bond=clamp(k.bond-15); return '집 안 공기가 차가워졌어요'; }}]});
+  if(S.love && S.love.stage==='married' && y<6 && S.stress>=55) return sheet({ic:'🧺', title:'육아 분담 다툼', body:'"왜 맨날 나만 새벽에 일어나?"',
+    btns:[{label:'분담표를 다시 짠다<small>스트레스 +4 · 호감 +6</small>', fn:()=>{ S.stress=clamp(S.stress+4); S.love.aff=clamp(S.love.aff+6); return '조금씩 맞춰 가요'; }},
+      {label:'피곤해서 대충 넘긴다<small>호감 −10</small>', fn:()=>{ S.love.aff=clamp(S.love.aff-10); return '냉전이 시작됐어요'; }}]});
+}
+function exam(k){
+  const sc = k.bond*.45 + k.edu*18 + Math.random()*45;
+  const r = sc>=80?['🏛️','명문대 합격',-20]:sc>=58?['🎓','인서울 대학 합격',-10]:sc>=38?['📗','원하던 학과 합격',-5]:['📝','재수 결정',8];
+  k.res = r[1]; S.stress = clamp(S.stress+r[2]); if(r[1]==='재수 결정') S.money -= 300;
+  addHist(`${k.nm} ${r[1]}`);
+  sheet({ic:r[0], title:`${k.nm} 수능 결과: ${r[1]}`, body:`유대감 ${k.bond} · ${EDU_TXT[k.edu]}${r[1]==='재수 결정'?'<br>재수학원비 −300만':''}
+    <p class="memo">사교육만으로 결과가 정해지진 않아요. 아이와의 유대도 크게 작용해요.</p>`, btns:[{label:r[2]<0?'축하해!':'괜찮아, 다시 해 보자'}]});
+}
+function renderFam(){
+  const F = famInit();
+  if(!F.kids.length && !F.preg && !(S.love&&S.love.stage==='married')) return '';
+  const kids = F.kids.map((k,i)=>{ const y = kidY(k), done = y>=23;
+    return `<div style="padding:8px 0;border-top:1px solid rgba(90,70,49,.08)">
+      <div style="display:flex;align-items:center;gap:6px"><b>${k.nm}</b><span class="chip" style="font-size:11px">${kidStage(k)} · ${y}살</span>${k.res?`<span class="chip ok" style="font-size:11px">${k.res}</span>`:''}
+      ${!done?`<span style="margin-left:auto;font-size:12px;color:var(--sub)">월 ${fmtMoney(kidCost(k)-kidAid(k))}</span>`:''}</div>
+      ${!done?`<div class="stat"><span>유대</span><div class="track"><div class="fill" style="width:${k.bond}%;background:#e8a04a"></div></div><b>${k.bond}</b></div>
+      ${y>=6&&y<19?`<button class="btn ghost" data-edu="${i}" style="padding:6px;font-size:12px">📚 ${EDU_TXT[k.edu]} · 눌러서 바꾸기</button>`:''}`:''}</div>`; }).join('');
+  const young = F.kids.some(k=>kidY(k)<10);
+  return `<div class="card"><h3>👨‍👩‍👧 가족 ${F.leave?`<span class="chip ok">🍼 육아휴직 ${F.leave}개월 남음</span>`:''}</h3>
+    ${F.preg?`<div style="font-size:13px">🤰 출산까지 <b>${F.preg}개월</b></div>`:''}
+    ${!F.kids.length&&!F.preg?'<div style="font-size:12px;color:var(--sub);line-height:1.6">결혼 생활 중 "아이 계획" 이야기가 나오면 가족이 늘 수 있어요.</div>':''}
+    ${kids}
+    ${F.kids.length?`<div class="stat" style="margin-top:6px"><span>양육비 합계</span><b style="width:auto;margin-left:auto">월 ${fmtMoney(famCost())}</b></div>
+    <div class="grid" style="margin-top:8px"><button class="btn accent" id="famPlay" style="flex-direction:column;gap:0;line-height:1.35" ${S.ap<=0?'disabled':''}>🎡 가족과 하루<small style="display:block;font-size:11px;font-weight:500">행동 1회 · 유대 +9</small></button>
+      ${young?`<button class="btn ghost" id="helperBtn" style="flex-direction:column;gap:0;line-height:1.35">${F.helper?'🧑‍🍼 도우미 그만두기':'🧑‍🍼 등하원 도우미'}<small style="display:block;font-size:11px;font-weight:500">월 180만 · 육아 스트레스 0</small></button>`:''}</div>
+    <div style="font-size:12px;color:var(--sub);line-height:1.6;margin-top:6px">10살 미만 아이가 있으면 맞벌이 육아로 매달 스트레스가 쌓여요. 도우미를 쓰거나 부모님 집에 살면 줄어요. 사교육 올인은 성적엔 좋지만 유대가 빨리 줄어요.</div>`:''}
+    <details style="margin-top:8px;font-size:12px;color:var(--sub);line-height:1.6"><summary>실제 육아 지원은 이렇게 돌아가요</summary>
+    · 첫만남이용권: 첫째 200만, 둘째부터 300만 원<br>
+    · 부모급여: 0세 월 100만, 1세 월 50만 원<br>
+    · 아동수당: 만 9세 미만 월 10만 원(2026년 기준, 지역별로 조금 더)<br>
+    · 육아휴직급여: 첫 3개월 월 최대 250만, 4~6개월 최대 200만, 그 뒤 최대 160만 원<br>
+    · 산후조리원은 2주에 수백만 원, 서울 특실은 1,000만 원이 넘기도 해요</details></div>`;
+}
+
 /* ================= 월말 ================= */
 function endMonth(){
   const c = CO[S.co];
-  const salary = S.unpaid ? 0 : Math.round(PAY[S.lv]*c.payMul), live = living() + houseCost(), rentPay = homePay();
+  const salary = S.unpaid ? 0 : famInit().leave>0 ? leavePay() : Math.round(PAY[S.lv]*c.payMul), live = living() + houseCost(), rentPay = homePay();
   S.unpaid = 0; S.drinks = 0;
   S.money += salary - live - rentPay;
   S.stamina = clamp(S.stamina + (S.cond&&S.cond.insomnia ? 10 : 25));
   S.stress = clamp(S.stress - 6 + (S.money<0?6:0));
-  S.mir++; S.total++; S.ap = 3;
+  S.mir++; S.total++; S.ap = famInit().leave>1 ? 1 : 3;
   S.rep[S.co] = clamp(S.rep[S.co]+1);
   S.m++; if(S.m>12){ S.m=1; S.y++; S.age++; }
   const br = S.lv>=3 ? brandMonth() : null;
-  const lnotes = []; DEFER = []; lifeMonth(lnotes); homeMonth(lnotes); invMonth(lnotes); sideMonth(lnotes); carMonth(lnotes); const later = DEFER; DEFER = null;
+  const lnotes = []; DEFER = []; lifeMonth(lnotes); homeMonth(lnotes); invMonth(lnotes); sideMonth(lnotes); carMonth(lnotes); famMonth(lnotes); const later = DEFER; DEFER = null;
   sheet({ic:'🗓️', title:`${S.y}년 ${S.m}월 시작`, body:`<table>
     ${br?`<tr><td>담당 브랜드 매출</td><td>${br.total.toFixed(1)}억</td></tr><tr><td>브랜드 성과</td><td>+${br.perf}</td></tr>`:''}
     <tr><td>월급</td><td>+${fmtMoney(salary)}</td></tr>
-    <tr><td>생활비${S.love&&S.love.stage==='married'?' (맞벌이)':''}</td><td>${live>=0?'−':'+'}${fmtMoney(Math.abs(live))}</td></tr>
+    <tr><td>생활비${S.kids?'·양육비':''}${S.love&&S.love.stage==='married'?' (맞벌이)':''}</td><td>${live>=0?'−':'+'}${fmtMoney(Math.abs(live))}</td></tr>
     <tr><td>주거비 · ${H().nm}</td><td>−${fmtMoney(rentPay)}</td></tr>
     <tr><td>잔고</td><td>${fmtMoney(S.money)}</td></tr></table>
     ${S.money<0?'<p style="color:var(--bad)">통장이 마이너스예요. 스트레스가 더 쌓여요.</p>':''}
@@ -1754,6 +1891,7 @@ function ending(kind){
     <tr><td>차</td><td>${S.car?CARS[S.car.k].ic+' '+CARS[S.car.k].nm:'뚜벅이'}</td></tr>
     <tr><td>부업으로 번 돈</td><td>${fmtMoney(sideInit().tot)}</td></tr>
     <tr><td>사랑</td><td>${S.love?(S.love.stage==='married'?`${S.love.nm}님과 결혼 ${Math.floor(S.love.mo/12)}년차`:`${S.love.nm}님과 ${STAGE_TXT[S.love.stage]}`):'싱글'}${S.kids?` · 아이 ${S.kids}명`:''}</td></tr>
+    ${famInit().kids.length?`<tr><td>아이들</td><td>${famInit().kids.map(k=>`${k.nm}(${kidY(k)}살${k.res?' · '+k.res:''})`).join(', ')}</td></tr>`:''}
     <tr><td>건강</td><td>${Math.round(S.hp)}${S.hp<40?' (몸이 많이 상했어요)':''}</td></tr></table>`;
   sheet({ic:top?'👑':'🌅', title:top?'회장 엔딩':'은퇴 엔딩', body,
     btns:[{label:'결과 복사하기', fn:()=>{navigator.clipboard?.writeText(`뷰티 커리어 타이쿤: ${S.name}, ${S.age}세에 ${CO[S.co].name} ${title()} 달성! (${S.companies.length}개 회사 경험)`);return '복사했어요';}},
@@ -1779,6 +1917,9 @@ $('main').addEventListener('click', e=>{
   const sd = e.target.closest('[data-side]'); if(sd) return sideSheet(sd.dataset.side);
   if(e.target.id==='declareBtn') return declareSide();
   if(e.target.id==='carBtn') return carSheet();
+  if(e.target.closest('#famPlay')) return famPlay();
+  if(e.target.closest('#helperBtn')){ const F=famInit(); F.helper=!F.helper; render(); return toast(F.helper?'등하원 도우미를 구했어요 (월 180만)':'도우미 없이 해 볼게요'); }
+  const ed = e.target.closest('[data-edu]'); if(ed){ const k=famInit().kids[+ed.dataset.edu]; k.edu=(k.edu+1)%3; render(); return toast(`${k.nm}: ${EDU_TXT[k.edu]}`); }
   const fx = e.target.closest('[data-flex]'); if(fx) return flexBuy(fx.dataset.flex);
   const iv = e.target.closest('[data-inv]'); if(iv) return tradeSheet(iv.dataset.inv);
   if(e.target.id==='cheongBtn') return cheongSheet();
