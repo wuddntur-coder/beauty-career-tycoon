@@ -423,7 +423,7 @@ function renderMove(){
 function renderMe(){
   let st = ''; for(const [k,n] of Object.entries(STAT)) st += `<div class="stat"><span>${n}</span><div class="track"><div class="fill" style="width:${S.stats[k]}%"></div></div><b>${S.stats[k]}</b></div>`;
   const salary = PAY[S.lv]*CO[S.co].payMul;
-  return renderHome() + renderInv() + `<div class="card"><h3>📊 능력치</h3>${st}</div>
+  return renderHome() + renderCar() + renderInv() + `<div class="card"><h3>📊 능력치</h3>${st}</div>
     <div class="card"><h3>💰 지갑</h3><div class="stat"><span>월급</span><b style="width:auto;margin-left:auto">${fmtMoney(salary)}</b></div>
       <div class="stat"><span>생활비</span><b style="width:auto;margin-left:auto">${fmtMoney(living())}</b></div>
       <div class="stat"><span>근무 기간</span><b style="width:auto;margin-left:auto">${Math.floor(S.total/12)}년 ${S.total%12}개월</b></div></div>
@@ -1057,7 +1057,7 @@ function equity(){
   if(h.kind==='jeonse') return R.dep - R.jl;
   return R.dep||0;
 }
-const netWorth = () => S.money + equity() + invValue();
+const netWorth = () => S.money + equity() + invValue() + carEq();
 function income(){ return Math.round(PAY[S.lv]*CO[S.co].payMul) + (S.love&&S.love.stage==='married'?300:0); }
 const annuity = (L, rate) => { const r = rate/12; return Math.round(L*r/(1-Math.pow(1+r,-360))); };
 function homePay(){
@@ -1498,6 +1498,96 @@ function renderSide(){
     <div class="grid">${rows}</div>`;
 }
 
+/* ================= 자동차 · 소비 ================= */
+const CARS = {
+  mini:{ic:'🚙', nm:'중고 경차', price:900, up:22, pr:0, used:1, d:'취득세 거의 없음 · 유지비 최저'},
+  mid:{ic:'🚗', nm:'준중형 신차', price:2600, up:35, pr:1, d:'사회초년생 국민차'},
+  big:{ic:'🚘', nm:'국산 대형 세단', price:4800, up:50, pr:2, d:'"이제 좀 됐네" 소리 듣는 차'},
+  imp:{ic:'🚖', nm:'수입 중형 세단', price:7800, up:80, pr:3, d:'하차감 최고 · 수리비도 최고'},
+  sport:{ic:'🏎️', nm:'수입 스포츠카', price:17000, up:150, pr:4, d:'인생은 한 번 · 보험료 폭탄'}
+};
+const FLEX = {
+  omakase:{ic:'🍣', nm:'오마카세 한 끼', cost:30, rel:6},
+  phone:{ic:'📱', nm:'최신 폰으로 바꾸기', cost:160, rel:6},
+  bag:{ic:'👜', nm:'명품백', cost:550, rel:16},
+  watch:{ic:'⌚', nm:'명품 시계', cost:1600, rel:16}
+};
+const carPay = L => { const r = .06/12; return Math.round(L*r/(1-Math.pow(1+r,-36))); };
+const carEq = () => S.car ? Math.round(S.car.val) - (S.car.left ? Math.round(S.car.pay*S.car.left*.93) : 0) : 0;
+const carPoor = () => S.car && CARS[S.car.k].price > income()*12*.5;
+function buyCar(k, inst){
+  const C = CARS[k], tax = C.used ? 0 : Math.round(C.price*.07);
+  let trade = 0;
+  if(S.car){ trade = carEq(); }
+  const need = (inst ? Math.round(C.price*.2) : C.price) + tax;
+  if(S.money + trade < need) return '돈이 모자라요';
+  S.money += trade - need;
+  S.car = {k, val:C.used ? C.price : C.price*.9, left:inst?36:0, pay:inst?carPay(C.price*.8):0, mo:0, hike:0};
+  S.stress = clamp(S.stress-15); addHist(`${C.nm} 구입${inst?' (36개월 할부)':''}`);
+  setTimeout(confetti,200);
+  return `🔑 ${C.nm} 출고!${trade?` (기존 차 ${fmtMoney(trade)}에 넘김)`:''}`;
+}
+function sellCar(){ const v = carEq(); S.money += v; addHist(`${CARS[S.car.k].nm} 처분`); S.car = null; return `차를 팔았어요 +${fmtMoney(v)}`; }
+function carSheet(){
+  const rows = Object.entries(CARS).map(([k,C])=>{
+    const tax = C.used?0:Math.round(C.price*.07);
+    return [{label:`${C.ic} ${C.nm} · ${fmtMoney(C.price)} 일시불<small>취득세 ${fmtMoney(tax)} · 월 유지비 ${C.up}만 · ${C.d}</small>`, fn:()=>buyCar(k,false)},
+      ...(C.used?[]:[{label:`└ 36개월 할부<small>선수금 ${fmtMoney(C.price*.2)} + 취득세 · 월 ${fmtMoney(carPay(C.price*.8))} · 연 6%</small>`, fn:()=>buyCar(k,true)}])];
+  }).flat();
+  sheet({ic:'🚗', title:S.car?'차 바꾸기':'차 사기', body:`현금 ${fmtMoney(S.money)}${S.car?` · 지금 차 넘기면 ${fmtMoney(carEq())}`:''}<br><small>연봉의 절반이 넘는 차를 사면 '카푸어'가 돼서 매달 스트레스가 쌓여요.</small>`,
+    btns:[...rows, ...(S.car?[{label:'차 팔기', fn:sellCar}]:[]), {label:'닫기', cls:'ghost'}]});
+}
+function flexBuy(k){
+  const F = FLEX[k]; S.flexBuy ??= {};
+  if(S.flexBuy[k]) return toast('이번 달엔 이미 샀어요');
+  if(S.money < F.cost) return toast('돈이 모자라요');
+  const fade = 1/(1+(S.flexN||0)), rel = Math.max(1, Math.round(F.rel*fade));
+  const doit = gift => { S.money -= F.cost; S.flexBuy[k] = 1; S.flexN = (S.flexN||0)+1; S.stress = clamp(S.stress-rel);
+    if(gift){ S.love.aff = clamp(S.love.aff+15); return `${S.love.nm}님이 정말 좋아해요 (호감 +15)`; }
+    if(k==='watch') S.stats.net = clamp(S.stats.net+2);
+    return `${F.ic} 스트레스 −${rel}${fade<.6?' (예전만큼 짜릿하진 않아요)':''}${k==='watch'?' · 인맥 +2':''}`; };
+  const canGift = S.love && ['bag','watch'].includes(k);
+  sheet({ic:F.ic, title:F.nm, body:`${fmtMoney(F.cost)}을 써요. 스트레스 −${rel}${fade<1?`<br><small>최근에 자주 질러서 기쁨이 줄었어요 (쾌락 적응)</small>`:''}`,
+    btns:[{label:'산다', cls:'accent', fn:()=>doit(false)}, ...(canGift?[{label:`${S.love.nm}님 선물로`, fn:()=>doit(true)}]:[]), {label:'참는다', cls:'ghost', fn:()=>'통장이 고마워해요'}]});
+}
+function carMonth(notes){
+  S.flexBuy = {}; S.flexN = (S.flexN||0)*.6;
+  const c = S.car; if(!c) return;
+  const C = CARS[c.k]; c.mo++;
+  c.val = Math.max(C.price*.15, c.val*.988);
+  let cost = C.up + (c.hike>0 ? Math.round(C.up*.3) : 0); if(c.hike>0) c.hike--;
+  const loan = c.left>0;
+  if(c.left>0){ cost += c.pay; c.left--; if(!c.left) notes.push('🚗 할부 끝! 이제 진짜 내 차예요'); }
+  S.money -= cost; notes.push(`🚗 차 유지비${loan?'·할부':''} −${fmtMoney(cost)}`);
+  S.stamina = clamp(S.stamina+5);
+  if(S.love && S.love.stage!=='married' && C.pr>=2) S.love.aff = clamp(S.love.aff+1);
+  if(carPoor() && (c.left>0 || S.money<0)){ S.stress = clamp(S.stress+4); notes.push('💸 카푸어: 차 할부 때문에 숨이 막혀요 (스트레스 +4)'); }
+  const r = Math.random();
+  if(r<.025){ const fix = Math.round(30 + C.up*1.2); S.money -= fix; S.stress = clamp(S.stress+8); c.hike = 12; c.val *= .95;
+    sheet({ic:'💥', title:'접촉 사고', body:`퇴근길에 앞차를 살짝 박았어요.<table><tr><td>자기부담금</td><td>−${fmtMoney(fix)}</td></tr><tr><td>보험료</td><td>1년간 할증</td></tr><tr><td>차 가치</td><td>−5% (사고 이력)</td></tr></table>`, btns:[{label:'조심해야지'}]}); }
+  else if(r<.05){ S.stress = clamp(S.stress+5); notes.push('😤 주차장에서 문콕 당했어요'); }
+  else if(r<.07){ S.money -= 7; notes.push('📸 과속 단속 카메라에 찍혔어요 −7만'); }
+  else if(r<.085 && C.pr<=1){ S.stress = clamp(S.stress+5); notes.push('🚘 입사 동기가 수입차를 뽑았대요. 괜히 비교돼요'); }
+}
+function renderCar(){
+  const c = S.car, C = c && CARS[c.k];
+  const fl = Object.entries(FLEX).map(([k,F])=>`<button class="act" data-flex="${k}" ${(S.flexBuy||{})[k]?'style="opacity:.55"':''}><span class="ic">${F.ic}</span><span class="nm">${F.nm}</span><span class="fx">${fmtMoney(F.cost)} · 스트레스 −${F.rel}${(S.flexBuy||{})[k]?' · 이번 달 구매함':''}</span></button>`).join('');
+  return `<div class="card"><h3>🚗 자동차 ${c&&carPoor()?'<span class="chip no">💸 카푸어</span>':''}</h3>
+    ${c?`<div class="stat"><span>내 차</span><b style="width:auto;margin-left:auto">${C.ic} ${C.nm}</b></div>
+      <div class="stat"><span>지금 시세</span><b style="width:auto;margin-left:auto">${fmtMoney(c.val)}</b></div>
+      <div class="stat"><span>월 지출</span><b style="width:auto;margin-left:auto">${fmtMoney(C.up+(c.hike>0?Math.round(C.up*.3):0)+(c.left?c.pay:0))}</b></div>
+      ${c.left?`<div style="font-size:12px;color:var(--sub)">할부 ${c.left}개월 남음 · 월 ${fmtMoney(c.pay)}</div>`:''}`
+      :'<div style="font-size:12px;color:var(--sub);line-height:1.6">차가 있으면 출퇴근이 편해져 매달 체력 +5, 좋은 차는 데이트에도 도움이 돼요. 대신 유지비와 할부가 매달 나가요.</div>'}
+    <button class="btn accent" id="carBtn" style="margin-top:10px">${c?'🔁 차 바꾸기·팔기':'🔑 차 보러 가기'}</button>
+    <details style="margin-top:8px;font-size:12px;color:var(--sub);line-height:1.6"><summary>실제 자동차 소비는 이렇게 돌아가요</summary>
+    · 승용차를 사면 차값의 약 7%를 취득세로 내요. 경차는 감면돼요.<br>
+    · 신차는 번호판을 다는 순간 값이 떨어지고, 해마다 10~15%씩 감가돼요.<br>
+    · 차값 말고도 보험료·기름값·자동차세·주차비가 매달 나가요.<br>
+    · 소득에 비해 비싼 차를 할부로 사서 쪼들리는 걸 '카푸어'라고 불러요.</details></div>
+    <div class="section-label">플렉스 · 행동 안 씀</div><div class="grid">${fl}</div>
+    <div style="font-size:12px;color:var(--sub);margin:-4px 2px 12px">자주 지를수록 기쁨이 줄어요(쾌락 적응). 한 달 쉬면 다시 짜릿해져요.</div>`;
+}
+
 /* ================= 월말 ================= */
 function endMonth(){
   const c = CO[S.co];
@@ -1510,7 +1600,7 @@ function endMonth(){
   S.rep[S.co] = clamp(S.rep[S.co]+1);
   S.m++; if(S.m>12){ S.m=1; S.y++; S.age++; }
   const br = S.lv>=3 ? brandMonth() : null;
-  const lnotes = []; DEFER = []; lifeMonth(lnotes); homeMonth(lnotes); invMonth(lnotes); sideMonth(lnotes); const later = DEFER; DEFER = null;
+  const lnotes = []; DEFER = []; lifeMonth(lnotes); homeMonth(lnotes); invMonth(lnotes); sideMonth(lnotes); carMonth(lnotes); const later = DEFER; DEFER = null;
   sheet({ic:'🗓️', title:`${S.y}년 ${S.m}월 시작`, body:`<table>
     ${br?`<tr><td>담당 브랜드 매출</td><td>${br.total.toFixed(1)}억</td></tr><tr><td>브랜드 성과</td><td>+${br.perf}</td></tr>`:''}
     <tr><td>월급</td><td>+${fmtMoney(salary)}</td></tr>
@@ -1661,6 +1751,7 @@ function ending(kind){
     <tr><td>집</td><td>${H().ic} ${H().nm}</td></tr>
     <tr><td>투자 평가액</td><td>${fmtMoney(invValue())}</td></tr>
     <tr><td>순자산</td><td>${fmtMoney(netWorth())}</td></tr>
+    <tr><td>차</td><td>${S.car?CARS[S.car.k].ic+' '+CARS[S.car.k].nm:'뚜벅이'}</td></tr>
     <tr><td>부업으로 번 돈</td><td>${fmtMoney(sideInit().tot)}</td></tr>
     <tr><td>사랑</td><td>${S.love?(S.love.stage==='married'?`${S.love.nm}님과 결혼 ${Math.floor(S.love.mo/12)}년차`:`${S.love.nm}님과 ${STAGE_TXT[S.love.stage]}`):'싱글'}${S.kids?` · 아이 ${S.kids}명`:''}</td></tr>
     <tr><td>건강</td><td>${Math.round(S.hp)}${S.hp<40?' (몸이 많이 상했어요)':''}</td></tr></table>`;
@@ -1687,6 +1778,8 @@ $('main').addEventListener('click', e=>{
   if(e.target.id==='homeBtn') return homeSheet();
   const sd = e.target.closest('[data-side]'); if(sd) return sideSheet(sd.dataset.side);
   if(e.target.id==='declareBtn') return declareSide();
+  if(e.target.id==='carBtn') return carSheet();
+  const fx = e.target.closest('[data-flex]'); if(fx) return flexBuy(fx.dataset.flex);
   const iv = e.target.closest('[data-inv]'); if(iv) return tradeSheet(iv.dataset.inv);
   if(e.target.id==='cheongBtn') return cheongSheet();
   if(e.target.id==='confess') return confess();
@@ -1714,7 +1807,7 @@ $('startBtn').onclick = ()=>{
   addHist('올리브영 뷰티 어드바이저(파트)로 첫 출근');
   enterGame();
   sheet({ic:'🧴', title:'첫 출근!', body:`${n}님, 올리브영 매장 파트타이머로 일을 시작해요.<br><br>
-    • 한 달에 <b>행동 3번</b>을 하고 마감해요<br>• 성과·근속·능력치가 차면 <b>자동 승진</b><br>• 스트레스가 쌓이면 <b>병·실수·번아웃</b>, 연인도 떠나요<br>• <b>생활</b> 탭에서 건강 관리·연애·부업<br>• <b>자산</b> 탭에서 내 집 마련·청약·주식·코인<br>• 힘들면 <b>이직</b> 탭에서 다른 회사로`,
+    • 한 달에 <b>행동 3번</b>을 하고 마감해요<br>• 성과·근속·능력치가 차면 <b>자동 승진</b><br>• 스트레스가 쌓이면 <b>병·실수·번아웃</b>, 연인도 떠나요<br>• <b>생활</b> 탭에서 건강 관리·연애·부업<br>• <b>자산</b> 탭에서 내 집 마련·자동차·주식·코인<br>• 힘들면 <b>이직</b> 탭에서 다른 회사로`,
     btns:[{label:'시작하기', cls:'accent'}]});
 };
 </script>
