@@ -385,6 +385,7 @@ function renderGrow(){
     `<div class="section-label">몸·마음 관리</div><div class="grid">${care.map(actBtn).join('')}</div>
      <button class="btn ghost" id="drinkBtn" style="margin-bottom:6px">⚡ 에너지 드링크<small style="display:block;font-size:11px;font-weight:500;color:var(--sub)">행동 안 씀 · 월 2번 · 체력 +20 · 스트레스 +5 · 건강 −3</small></button>` +
     `<div class="section-label">연애</div>` + renderLove() +
+    `<div class="section-label">부업 · N잡</div>` + renderSide() +
     `<div class="section-label">자기계발</div><div class="grid">${self.map(actBtn).join('')}</div>` + endBtn();
 }
 
@@ -1335,6 +1336,168 @@ function renderInv(){
     <div class="grid">${rows}</div>`;
 }
 
+/* ================= 부업 · N잡 ================= */
+const SIDE = {
+  rider:{ic:'🛵', nm:'주말 배달 라이더', d:'바로 돈이 돼요 · 체력 많이 씀', start:0, vis:.08},
+  makeup:{ic:'💄', nm:'웨딩 메이크업 프리랜서', d:'봄·가을 웨딩 시즌에 바빠요', start:80, vis:.3, need:{know:25}},
+  tube:{ic:'🎬', nm:'뷰티 유튜브 채널', d:'구독자 1,000명부터 광고 수익 · 협찬 제안', start:60, vis:.55},
+  store:{ic:'📦', nm:'스마트스토어 셀러', d:'재고 300만 · 매출이 들쭉날쭉', start:300, vis:.2},
+  klass:{ic:'🎓', nm:'온라인 클래스·전자책', d:'한 번 만들면 꾸준히 팔려요', start:0, vis:.35, minLv:3}
+};
+function sideInit(){ if(!S.side) S.side = {jobs:{}, declared:false, denied:false, inc:0, prev:0, tot:0}; return S.side; }
+const sideCount = () => Object.keys(sideInit().jobs).length;
+function sideStart(k){
+  const D = sideInit(), A = SIDE[k];
+  if(sideCount()>=2) return '부업은 2개까지만 할 수 있어요';
+  if(A.minLv && S.lv<A.minLv) return '아직 가르칠 경력이 부족해요';
+  if(A.need && !meets(A.need)) return '뷰티 지식이 더 필요해요';
+  if(S.money < A.start) return '시작 비용이 모자라요';
+  S.money -= A.start;
+  D.jobs[k] = {mo:0, lvl:0, last:0, subs:k==='tube'?30:0, made:0, idle:0};
+  addHist(`부업 시작: ${A.nm}`);
+  return `${A.nm} 시작!`;
+}
+function sideQuit(k){ const D = sideInit(); delete D.jobs[k]; addHist(`부업 정리: ${SIDE[k].nm}`); return `${SIDE[k].nm}을(를) 정리했어요`; }
+function sideFocus(k){
+  if(S.ap<=0) return '이번 달 행동을 다 썼어요';
+  const j = sideInit().jobs[k]; S.ap--; j.idle = 0;
+  S.stamina = clamp(S.stamina-10); S.stress = clamp(S.stress+3);
+  if(k==='rider'){ const g = 50+Math.round(Math.random()*40); S.money += g; S.stamina = clamp(S.stamina-6); sideEarn(g); return `평일 저녁 콜까지 뛰었어요 +${fmtMoney(g)}`; }
+  if(k==='makeup'){ j.lvl++; return `포트폴리오 촬영! 단가가 올라요 (레벨 ${j.lvl})`; }
+  if(k==='tube'){
+    let add = Math.round(80 + S.stats.trend*6 + S.stats.know*3 + Math.random()*150);
+    if(Math.random() < .08 + S.stats.trend/500){ add += Math.round(j.subs*.8+3000); toast('🔥 영상이 알고리즘을 탔어요!'); }
+    j.subs += add; return `새 영상 업로드 · 구독자 +${add.toLocaleString()}`;
+  }
+  if(k==='store'){ if(S.money<50) { S.ap++; return '광고비 50만이 모자라요'; } S.money -= 50; j.lvl++; return `상세페이지 개선·광고 집행 (가게 레벨 ${j.lvl})`; }
+  if(k==='klass'){ if(j.made>=2) { j.lvl++; return '강의 업데이트! 판매가 다시 살아나요'; } j.made++; if(j.made>=2){ j.mo=0; return '🎓 클래스 오픈! 다음 달부터 판매돼요'; } return '촬영 1/2 완료. 한 번 더 집중하면 오픈해요'; }
+}
+function sideEarn(v){ const D = sideInit(); D.inc += v; D.tot += v; }
+function sideMonth(notes){
+  const D = sideInit(), J = D.jobs;
+  if(S.m===1){ D.prev = D.inc; D.inc = 0; }
+  if(!sideCount()){ if(S.m===5 && D.prev>0) taxSheet(); return; }
+  let sum = 0;
+  for(const k in J){
+    const j = J[k]; j.mo++; j.idle++; let g = 0;
+    if(k==='rider'){ g = 70+Math.round(Math.random()*60); S.stamina = clamp(S.stamina-12); S.stress = clamp(S.stress+2);
+      if(Math.random()<.02){ S.hp = clamp(S.hp-20); S.money -= 60; sheet({ic:'🚑', title:'배달 중 접촉 사고', body:'빗길에 미끄러졌어요. 크게 다치진 않았지만 병원비와 수리비가 들었어요.<table><tr><td>건강</td><td>−20</td></tr><tr><td>비용</td><td>−60만</td></tr></table><p class="memo">현실 메모: 배달 라이더는 산재보험 적용 대상이에요. 가입돼 있는지 꼭 확인하세요.</p>', btns:[{label:'조심해야지'}]}); }
+    }
+    if(k==='makeup'){ const season = [4,5,9,10,11].includes(S.m)?1.5:[1,2,7,8].includes(S.m)?.55:1;
+      g = Math.round((40 + S.stats.know*1.2 + j.lvl*15) * season * (.7+Math.random()*.6)); S.stamina = clamp(S.stamina-8);
+      if(Math.random()<.04){ g = Math.round(g*.5); S.stress = clamp(S.stress+8); notes.push('💄 신부님 클레임으로 촬영비 절반을 환불했어요'); }
+    }
+    if(k==='tube'){
+      j.subs = Math.round(j.subs * (j.idle>2 ? .97 : 1.01)) + (j.idle>2?0:Math.round(Math.random()*40));
+      if(j.subs>=1000) g = Math.round(j.subs*.006 + Math.random()*20);
+      S.stress = clamp(S.stress+1);
+      if(j.subs>=1000 && !j.ypp){ j.ypp = 1; notes.push('🎬 구독자 1,000명 돌파! 이제 광고 수익이 나와요'); }
+      if(j.subs>=3000 && Math.random()<.04){ S.stress = clamp(S.stress+10); notes.push('💬 악플이 몰렸어요. 스트레스 +10'); }
+      if(j.subs>=5000 && Math.random()<.14) sponsorSheet(j);
+    }
+    if(k==='store'){ g = Math.round((-30 + Math.random()*110) * (1 + j.lvl*.35)); S.stress = clamp(S.stress+2); S.stamina = clamp(S.stamina-4);
+      const r = Math.random();
+      if(r<.05){ g += 400+j.lvl*80; notes.push('📦 상품이 SNS에서 터져서 품절됐어요!'); }
+      else if(r<.10){ g -= 150; notes.push('📦 유행이 지나 재고를 떨이로 팔았어요'); }
+      else if(r<.13){ S.stress = clamp(S.stress+8); g -= 30; notes.push('📦 별점 테러 리뷰가 달려 대응하느라 지쳤어요'); }
+    }
+    if(k==='klass'){ if(j.made>=2) g = Math.round((160 + S.stats.know + j.lvl*40) * Math.exp(-j.mo/20) + 15); }
+    j.last = g; S.money += g; sum += g; if(g>0) sideEarn(g);
+  }
+  if(sum) notes.push(`💼 부업 수입 ${sum>=0?'+':'−'}${fmtMoney(Math.abs(sum))}`);
+  // 겸업 발각
+  if(!D.declared){
+    const vis = Object.keys(J).reduce((t,k)=>t+SIDE[k].vis,0) + (J.tube ? Math.min(.4, J.tube.subs/50000) : 0);
+    if(Math.random() < vis*.035*(S.lv>=4?1.5:1)) caughtSheet();
+  }
+  if(S.m===5 && D.prev>0) taxSheet();
+}
+function declareSide(){
+  const D = sideInit();
+  if(D.denied) return toast('이미 한 번 반려됐어요. 몰래 하다 들키면 징계예요');
+  const ok = Math.random() < (S.lv>=6 ? .45 : .8);
+  if(ok){ D.declared = true; addHist('겸업 신고 승인'); sheet({ic:'✅', title:'겸업 승인', body:'인사팀이 승인했어요. 이제 회사 눈치 안 보고 부업할 수 있어요.<br><small>단, 경쟁사 협찬은 조심하세요.</small>', btns:[{label:'좋아요'}]}); }
+  else { D.denied = true; sheet({ic:'⛔', title:'겸업 신고 반려', body:'"직급상 업무에 집중해 주세요." 반려됐어요.<br>계속하다 들키면 징계를 받을 수 있어요.', btns:[{label:'알겠어요'}]}); }
+}
+function caughtSheet(){
+  const D = sideInit(), names = Object.keys(D.jobs).map(k=>SIDE[k].nm).join(', ');
+  const harsh = D.denied || S.lv>=5;
+  sheet({ic:'🕵️', title:'회사에서 부업을 알게 됐어요', body:`팀장님이 조용히 불렀어요. "${names}... 하고 있다며?"<br>${harsh?'<b style="color:var(--bad)">반려됐는데도 몰래 한 걸로 보여 분위기가 심각해요.</b>':'취업규칙에 겸업 금지 조항이 있대요.'}
+    <p class="memo">현실 메모: 근무시간 밖의 부업은 원칙적으로 자유지만, 회사에 피해를 주거나 취업규칙을 어기면 징계 사유가 될 수 있어요.</p>`,
+    btns:[
+      {label:'부업을 모두 접는다<small>평판 −3</small>', fn:()=>{ D.jobs = {}; S.rep[S.co] = clamp(S.rep[S.co]-3); addHist('회사에 걸려 부업 정리'); return '부업을 모두 정리했어요'; }},
+      ...(!harsh?[{label:'지금 정식으로 신고한다<small>승인 60% · 실패하면 접어야 해요</small>', fn:()=>{ if(Math.random()<.6){ D.declared = true; addHist('뒤늦은 겸업 신고 승인'); return '승인받았어요. 휴'; } D.jobs = {}; D.denied = true; S.rep[S.co] = clamp(S.rep[S.co]-5); return '반려돼서 부업을 접었어요 (평판 −5)'; }}]:[]),
+      {label:'모른 척 버틴다<small>징계 위험</small>', fn:()=>{ if(Math.random()<(harsh?.7:.4)){ S.rep[S.co] = clamp(S.rep[S.co]-15); S.prog = Math.floor(S.prog*.6); S.stress = clamp(S.stress+15); D.jobs = {}; addHist('겸업 금지 위반 징계'); return '징계를 받았어요. 평판 −15, 성과 −40%'; } D.denied = true; S.stress = clamp(S.stress+6); return '일단 넘어갔지만 찍혔어요'; }}
+    ]});
+}
+function sponsorSheet(j){
+  const fee = Math.round(j.subs*.012 + 30);
+  sheet({ic:'🤝', title:'브랜드 협찬 제안', body:`구독자 ${j.subs.toLocaleString()}명 채널에 협찬 영상 제안이 왔어요.<br>원고료 <b>${fmtMoney(fee)}</b>.
+    <p class="memo">현실 메모: 대가를 받은 영상은 '유료광고 포함'을 표시해야 해요(공정위 추천·보증 심사지침). 표시 없이 올리면 뒷광고로 제재받아요.</p>`,
+    btns:[
+      {label:'유료광고 표시하고 진행', cls:'accent', fn:()=>{ S.money += fee; sideEarn(fee); j.subs = Math.round(j.subs*.99); return `협찬 수익 +${fmtMoney(fee)}`; }},
+      {label:'표시 없이 진행 (뒷광고)<small>수익 ×1.4 · 적발 위험</small>', fn:()=>{ const g = Math.round(fee*1.4); S.money += g; sideEarn(g);
+        if(Math.random()<.3){ S.money -= 300; j.subs = Math.round(j.subs*.5); S.rep[S.co] = clamp(S.rep[S.co]-10); S.stress = clamp(S.stress+20); addHist('뒷광고 적발'); sheet({ic:'📰', title:'뒷광고 적발', body:'시청자가 찾아내서 사과 영상까지 올렸어요.<table><tr><td>과징금</td><td>−300만</td></tr><tr><td>구독자</td><td>절반으로</td></tr><tr><td>회사 평판</td><td>−10</td></tr></table>', btns:[{label:'반성합니다'}]}); return '🚨 뒷광고가 들켰어요'; }
+        return `협찬 수익 +${fmtMoney(g)} (일단 무사)`; }},
+      {label:'거절한다', cls:'ghost', fn:()=>{ j.subs = Math.round(j.subs*1.03); return '진정성 있는 채널로 신뢰가 쌓였어요'; }}
+    ]});
+}
+function taxSheet(){
+  const D = sideInit(), inc = D.prev, base = Math.round(inc*.6), tax = Math.round(base*.15);
+  const hi = inc > 2000 ? Math.round((inc-2000)*.07) : 0;
+  D.prev = 0;
+  sheet({ic:'🧾', title:'5월, 종합소득세 신고 기간', body:`작년 부업 소득 <b>${fmtMoney(inc)}</b>을 신고해야 해요.<table><tr><td>예상 세금</td><td>${fmtMoney(tax)}</td></tr>${hi?`<tr><td>건강보험료 추가</td><td>${fmtMoney(hi)}</td></tr>`:''}</table>
+    <p class="memo">현실 메모: 월급 말고 번 돈은 다음 해 5월에 종합소득세로 신고해요. 월급 외 소득이 연 2,000만 원을 넘으면 건강보험료도 더 내요.</p>`,
+    btns:[
+      {label:'홈택스로 직접 신고', cls:'accent', fn:()=>{ S.money -= tax+hi; S.stress = clamp(S.stress+4); return `세금 −${fmtMoney(tax+hi)}`; }},
+      {label:'세무사에게 맡기기<small>수수료 30만 · 절세 15%</small>', fn:()=>{ const t = Math.round(tax*.85); S.money -= t+hi+30; return `세금 −${fmtMoney(t+hi)} · 수수료 −30만`; }},
+      {label:'신고 안 한다<small>들키면 가산세</small>', fn:()=>{ if(Math.random()<.45){ const p = Math.round(tax*1.5)+hi; S.money -= p; S.stress = clamp(S.stress+12); addHist('부업 소득 미신고 적발'); return `🚨 국세청 안내문... 가산세 포함 −${fmtMoney(p)}`; } return '올해는 넘어갔어요 (불안...)'; }}
+    ]});
+}
+function sideSheet(k){
+  const D = sideInit(), A = SIDE[k], j = D.jobs[k];
+  if(!j){
+    const lock = (A.minLv && S.lv<A.minLv) ? '대리급 이상부터 가능' : (A.need && !meets(A.need)) ? `뷰티 지식 ${A.need.know} 필요` : '';
+    return sheet({ic:A.ic, title:A.nm, body:`${A.d}<br>시작 비용: <b>${A.start?fmtMoney(A.start):'없음'}</b>
+      <p class="memo">${SIDE_TIP[k]}</p>${lock?`<p style="color:var(--bad)">${lock}</p>`:''}${sideCount()>=2?'<p style="color:var(--bad)">부업은 2개까지예요</p>':''}`,
+      btns:[{label:'시작한다', cls:'accent', fn:()=>sideStart(k)},{label:'취소', cls:'ghost'}]});
+  }
+  const info = k==='tube'?`구독자 ${j.subs.toLocaleString()}명${j.subs<1000?' · 1,000명부터 수익':''}${j.idle>2?'<br><b style="color:var(--bad)">업로드가 끊겨 구독자가 줄고 있어요</b>':''}`
+    : k==='klass'?(j.made>=2?`오픈 ${j.mo}개월째 · 시간이 지날수록 판매가 줄어요`:`제작 중 ${j.made}/2`)
+    : k==='makeup'?`포트폴리오 레벨 ${j.lvl}`: k==='store'?`가게 레벨 ${j.lvl}`:'주말마다 콜을 받아요';
+  sheet({ic:A.ic, title:A.nm, body:`${info}<br>지난달 수입: <b>${fmtMoney(j.last)}</b>`,
+    btns:[{label:`집중하기<small>행동 1회 · 체력 −10 · ${SIDE_FOCUS[k]}</small>`, cls:'accent', fn:()=>sideFocus(k)},
+          {label:'그만두기', fn:()=>sideQuit(k)},{label:'닫기', cls:'ghost'}]});
+}
+const SIDE_FOCUS = {rider:'평일 저녁도 뛰어 50~90만', makeup:'포트폴리오로 단가↑', tube:'영상 업로드 · 구독자↑', store:'광고비 50만 · 매출↑', klass:'2번 하면 클래스 오픈'};
+const SIDE_TIP = {
+  rider:'매달 70~130만 원을 벌지만 체력이 크게 깎여요. 가끔 사고가 나요.',
+  makeup:'웨딩 시즌(4·5·9~11월)엔 1.5배, 한겨울·한여름엔 반토막이에요. 가끔 클레임이 들어와요.',
+  tube:'업로드를 3달 넘게 쉬면 구독자가 빠져요. 커지면 협찬 제안이 오지만, 회사에도 잘 들켜요.',
+  store:'매달 적자일 수도, 대박일 수도 있어요. 광고를 돌릴수록 판이 커져요.',
+  klass:'두 번 집중해서 만들면, 이후엔 손 안 대도 팔려요. 시간이 지나면 판매가 줄어요.'
+};
+function renderSide(){
+  const D = sideInit();
+  const rows = Object.entries(SIDE).map(([k,A])=>{
+    const j = D.jobs[k], lock = (A.minLv && S.lv<A.minLv) || (A.need && !meets(A.need));
+    return `<button class="act" data-side="${k}" ${!j&&lock?'style="opacity:.55"':''}><span class="ic">${A.ic}</span><span class="nm">${A.nm}</span>
+      <span class="fx">${j?`<b style="color:var(--good)">운영 중</b> · 지난달 ${j.last>=0?'+':'−'}${fmtMoney(Math.abs(j.last))}${k==='tube'?` · 구독 ${j.subs.toLocaleString()}`:''}`:A.d}</span></button>`;
+  }).join('');
+  return `<div class="card"><h3>💼 부업 · N잡 ${sideCount()}/2</h3>
+    <div class="stat"><span>올해 수입</span><b style="width:auto;margin-left:auto">${fmtMoney(D.inc)}</b></div>
+    <div class="chips" style="margin:6px 0">${D.declared?'<span class="chip ok">✅ 겸업 승인됨</span>':D.denied?'<span class="chip no">⛔ 겸업 반려됨</span>':'<span class="chip">🤫 회사에 미신고</span>'}</div>
+    <div style="font-size:12px;color:var(--sub);line-height:1.6">부업은 매달 알아서 돈을 벌지만 체력과 스트레스를 먹어요. 신고 안 하면 회사에 들킬 수 있고, 이듬해 5월엔 세금 신고가 기다려요.</div>
+    ${!D.declared&&!D.denied?'<button class="btn ghost" id="declareBtn" style="margin-top:8px">📝 회사에 겸업 신고하기</button>':''}
+    <details style="margin-top:8px;font-size:12px;color:var(--sub);line-height:1.6"><summary>실제 부업은 이렇게 돌아가요</summary>
+    · 2025년 부업하는 사람이 약 68만 명으로 역대 최대였어요(국가데이터처 경제활동인구조사 보도).<br>
+    · 근무시간 밖 부업은 원칙적으로 자유지만, 취업규칙의 겸업 금지를 어기거나 회사에 피해를 주면 징계될 수 있어요.<br>
+    · 유튜브 광고 수익은 구독자 1,000명 + 시청 4,000시간(또는 쇼츠 조회 1,000만)부터예요.<br>
+    · 협찬 영상은 '유료광고 포함' 표시가 의무예요.<br>
+    · 부업 소득은 다음 해 5월 종합소득세 신고, 월급 외 소득이 연 2,000만 원을 넘으면 건강보험료가 더 붙어요.</details></div>
+    <div class="grid">${rows}</div>`;
+}
+
 /* ================= 월말 ================= */
 function endMonth(){
   const c = CO[S.co];
@@ -1347,7 +1510,7 @@ function endMonth(){
   S.rep[S.co] = clamp(S.rep[S.co]+1);
   S.m++; if(S.m>12){ S.m=1; S.y++; S.age++; }
   const br = S.lv>=3 ? brandMonth() : null;
-  const lnotes = []; DEFER = []; lifeMonth(lnotes); homeMonth(lnotes); invMonth(lnotes); const later = DEFER; DEFER = null;
+  const lnotes = []; DEFER = []; lifeMonth(lnotes); homeMonth(lnotes); invMonth(lnotes); sideMonth(lnotes); const later = DEFER; DEFER = null;
   sheet({ic:'🗓️', title:`${S.y}년 ${S.m}월 시작`, body:`<table>
     ${br?`<tr><td>담당 브랜드 매출</td><td>${br.total.toFixed(1)}억</td></tr><tr><td>브랜드 성과</td><td>+${br.perf}</td></tr>`:''}
     <tr><td>월급</td><td>+${fmtMoney(salary)}</td></tr>
@@ -1498,6 +1661,7 @@ function ending(kind){
     <tr><td>집</td><td>${H().ic} ${H().nm}</td></tr>
     <tr><td>투자 평가액</td><td>${fmtMoney(invValue())}</td></tr>
     <tr><td>순자산</td><td>${fmtMoney(netWorth())}</td></tr>
+    <tr><td>부업으로 번 돈</td><td>${fmtMoney(sideInit().tot)}</td></tr>
     <tr><td>사랑</td><td>${S.love?(S.love.stage==='married'?`${S.love.nm}님과 결혼 ${Math.floor(S.love.mo/12)}년차`:`${S.love.nm}님과 ${STAGE_TXT[S.love.stage]}`):'싱글'}${S.kids?` · 아이 ${S.kids}명`:''}</td></tr>
     <tr><td>건강</td><td>${Math.round(S.hp)}${S.hp<40?' (몸이 많이 상했어요)':''}</td></tr></table>`;
   sheet({ic:top?'👑':'🌅', title:top?'회장 엔딩':'은퇴 엔딩', body,
@@ -1521,6 +1685,8 @@ $('main').addEventListener('click', e=>{
   const dt = e.target.closest('[data-date]'); if(dt && !dt.disabled) return doDate(dt.dataset.date);
   if(e.target.id==='findLove') return findLove();
   if(e.target.id==='homeBtn') return homeSheet();
+  const sd = e.target.closest('[data-side]'); if(sd) return sideSheet(sd.dataset.side);
+  if(e.target.id==='declareBtn') return declareSide();
   const iv = e.target.closest('[data-inv]'); if(iv) return tradeSheet(iv.dataset.inv);
   if(e.target.id==='cheongBtn') return cheongSheet();
   if(e.target.id==='confess') return confess();
@@ -1548,7 +1714,7 @@ $('startBtn').onclick = ()=>{
   addHist('올리브영 뷰티 어드바이저(파트)로 첫 출근');
   enterGame();
   sheet({ic:'🧴', title:'첫 출근!', body:`${n}님, 올리브영 매장 파트타이머로 일을 시작해요.<br><br>
-    • 한 달에 <b>행동 3번</b>을 하고 마감해요<br>• 성과·근속·능력치가 차면 <b>자동 승진</b><br>• 스트레스가 쌓이면 <b>병·실수·번아웃</b>, 연인도 떠나요<br>• <b>생활</b> 탭에서 건강 관리와 연애<br>• <b>자산</b> 탭에서 내 집 마련·청약·주식·코인<br>• 힘들면 <b>이직</b> 탭에서 다른 회사로`,
+    • 한 달에 <b>행동 3번</b>을 하고 마감해요<br>• 성과·근속·능력치가 차면 <b>자동 승진</b><br>• 스트레스가 쌓이면 <b>병·실수·번아웃</b>, 연인도 떠나요<br>• <b>생활</b> 탭에서 건강 관리·연애·부업<br>• <b>자산</b> 탭에서 내 집 마련·청약·주식·코인<br>• 힘들면 <b>이직</b> 탭에서 다른 회사로`,
     btns:[{label:'시작하기', cls:'accent'}]});
 };
 </script>
