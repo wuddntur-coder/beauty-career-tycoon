@@ -384,6 +384,7 @@ function renderGrow(){
     `<div class="section-label">몸·마음 관리</div><div class="grid">${care.map(actBtn).join('')}</div>
      <button class="btn ghost" id="drinkBtn" style="margin-bottom:6px">⚡ 에너지 드링크<small style="display:block;font-size:11px;font-weight:500;color:var(--sub)">행동 안 씀 · 월 2번 · 체력 +20 · 스트레스 +5 · 건강 −3</small></button>` +
     `<div class="section-label">연애</div>` + renderLove() + renderFam() +
+    `<div class="section-label">취미 · 여가</div>` + renderFun() +
     `<div class="section-label">부업 · N잡</div>` + renderSide() +
     `<div class="section-label">자기계발</div><div class="grid">${self.map(actBtn).join('')}</div>` +
     `<div class="section-label">교육 · 자격증</div>` + renderEdu() + endBtn();
@@ -500,6 +501,7 @@ function doAction(id){
   if(a.rep) S.rep[S.co] = clamp(S.rep[S.co]+a.rep);
   if(a.hp){ S.hp = clamp((S.hp??100)+a.hp); out.push(`건강 +${a.hp}`); }
   if(a.id==='gym'){ medInit().fit += 1; }
+  if(a.id==='trip'){ const F = funInit(); if(F.days>=3){ F.days -= 3; out.push('연차 3일 사용'); } else { S.prog = Math.max(0,S.prog-10); out.push('연차가 없어 눈치 보며 다녀왔어요 (성과 −10)'); } }
   if(a.id==='doctor'){ const M = medInit(), k = ['htn','dm','disc'].find(x=>M.sick[x]&&!M.sick[x].dx); if(k && Math.random()<.5){ M.sick[k].dx = true; M.sick[k].tx = k!=='disc'; out.push(`${CHRON[k].nm} 진단 · 관리 시작`); } }
   if(a.cure){ const k=condList().find(x=>x!=='impulse')||condList()[0]; if(k){ delete S.cond[k]; out.push(`${COND[k].nm} 치료`); } else out.push('아픈 곳 없음'); }
   if(id==='hobby' && !S.love && Math.random()<.3){ toast('🎨 클래스에서 말이 잘 통하는 사람을 만났어요'); S.ap++; meet('blind'); S.money+=10; render(); return; }
@@ -2052,6 +2054,134 @@ function renderEdu(){
     <div class="grid">${rows}</div>`;
 }
 
+/* ================= 취미 · 여가 ================= */
+const HOB = {
+  run:{ic:'🏃', nm:'러닝크루', fee:3, play:0, sr:-10, hp:4, social:1, ms:['10km 완주','하프마라톤 완주','풀코스 마라톤 완주!'], d:'건강↑ · 크루에서 인연이 생기기도'},
+  golf:{ic:'⛳', nm:'골프', fee:45, play:25, sr:-8, social:1, ms:['머리 올리기 (첫 라운딩)','100타 깨기','싱글 플레이어'], d:'비싸지만 인맥↑ · 임원이 되면 접대 라운딩'},
+  climb:{ic:'🧗', nm:'클라이밍', fee:15, play:0, sr:-12, hp:3, social:1, ms:['V2 완등','V4 완등','V6 완등!'], d:'스트레스 확 풀림 · 가끔 부상'},
+  bake:{ic:'🧁', nm:'홈베이킹', fee:12, play:5, sr:-12, ms:['첫 마카롱 성공','동료 생일 케이크 제작','주말 베이킹 클래스 오픈'], d:'만들어서 선물하면 호감↑'},
+  fandom:{ic:'🎤', nm:'덕질·콘서트', fee:8, play:15, sr:0, ms:['첫 콘서트 입성','팬사인회 당첨','해외 투어 원정'], d:'티켓팅 성공하면 스트레스 −25 · 트렌드↑'},
+  camp:{ic:'⛺', nm:'캠핑', fee:5, start:250, play:15, sr:-18, ms:['첫 캠핑','동계 캠핑 성공','캠핑 고수'], d:'장비 250만 · 차가 있어야 해요 · 가족과 가면 유대↑'},
+  read:{ic:'📖', nm:'독서모임', fee:3, play:2, sr:-6, social:1, ms:['책 30권','책 100권','내 책 출간!'], d:'지식·리더십 조금씩↑'},
+  game:{ic:'🎮', nm:'게임', fee:2, play:0, sr:-12, ms:['다이아 티어','마스터 티어','아마추어 대회 출전'], d:'싸고 재밌지만 밤새면 체력↓'}
+};
+const LV_XP = [0,3,7,13];
+function funInit(){ if(!S.fun) S.fun = {h:{}, days:S.mir<12?11:15, pet:null, vacY:0}; return S.fun; }
+const hobCount = () => Object.keys(funInit().h).length;
+function leaveDays(){ const yrs = Math.floor(S.mir/12); return yrs<1 ? 11 : Math.min(25, 15 + Math.floor((yrs-1)/2)); }
+function joinHob(k){
+  const F = funInit(), H = HOB[k];
+  if(hobCount()>=3) return '취미는 3개까지만 할 수 있어요';
+  if(k==='camp' && !S.car) return '캠핑은 차가 있어야 해요 (자산 탭)';
+  const st = H.start||0; if(S.money < st+H.fee) return '돈이 모자라요';
+  S.money -= st; F.h[k] = {xp:0, lv:0, idle:0};
+  addHist(`취미 시작: ${H.nm}`); return `${H.ic} ${H.nm} 시작!${st?` (장비 −${fmtMoney(st)})`:''}`;
+}
+function playHob(k){
+  if(S.ap<=0) return '이번 달 행동을 다 썼어요';
+  const F = funInit(), H = HOB[k], h = F.h[k];
+  if(k==='camp' && !S.car) return '차가 없어 캠핑을 못 가요';
+  if(S.money < H.play) return '돈이 모자라요';
+  S.ap--; S.money -= H.play; h.xp++; h.idle = 0;
+  const out = [];
+  let sr = H.sr;
+  if(k==='fandom'){ if(Math.random() < .35+h.lv*.1){ sr = -25; S.stats.trend = clamp(S.stats.trend+2); out.push('🎫 티켓팅 성공!'); } else { sr = 4; h.xp--; out.push('😭 피켓팅 실패… 다음에'); } }
+  S.stress = clamp(S.stress+sr); if(sr) out.push(`스트레스 ${sr>0?'+':''}${sr}`);
+  if(H.hp){ S.hp = clamp(S.hp+H.hp); out.push(`건강 +${H.hp}`); }
+  if(k==='run') medInit().fit += 1;
+  if(k==='golf'){ const n = S.lv>=5 ? 3 : 1; S.stats.net = clamp(S.stats.net+n); out.push(`인맥 +${n}`); if(S.lv>=7) S.prog += 6; }
+  if(k==='read'){ const s = Math.random()<.5?'know':'lead'; S.stats[s] = clamp(S.stats[s]+1); out.push(`${STAT[s]} +1`); }
+  if(k==='bake' && S.love){ S.love.aff = clamp(S.love.aff+3); out.push('연인 호감 +3'); }
+  if(k==='camp'){ if(S.love) S.love.aff = clamp(S.love.aff+4); famInit().kids.filter(x=>kidY(x)<18).forEach(x=>x.bond=clamp(x.bond+5)); }
+  if(k==='climb' && Math.random()<.04){ S.hp = clamp(S.hp-10); out.push('🤕 손가락 부상 (건강 −10)'); }
+  if(k==='game' && Math.random()<.25){ S.stamina = clamp(S.stamina-15); out.push('🌙 밤새 해서 체력 −15'); }
+  if(h.lv<3 && h.xp>=LV_XP[h.lv+1]){ h.lv++; milestone(k, h.lv); }
+  if(H.social && !S.love && Math.random()<.08){ toast(`${H.ic} 모임에서 마음이 통하는 사람을 만났어요`); S.ap++; meet('blind'); S.money+=10; }
+  return `${H.ic} ${out.join(' · ')}`;
+}
+function milestone(k, lv){
+  const H = HOB[k], t = H.ms[lv-1], rw = [];
+  S.stress = clamp(S.stress-10); rw.push('스트레스 −10');
+  if(lv===3){
+    if(k==='run'){ S.hp = clamp(S.hp+10); rw.push('건강 +10'); }
+    if(k==='golf'){ S.stats.net = clamp(S.stats.net+5); S.rep[S.co] = clamp(S.rep[S.co]+3); rw.push('인맥 +5 · 평판 +3'); }
+    if(k==='bake'){ S.money += 200; rw.push('클래스 수입 +200만'); }
+    if(k==='read'){ S.money += 300; S.stats.lead = clamp(S.stats.lead+3); rw.push('인세 +300만 · 리더십 +3'); }
+    if(k==='fandom'){ S.money -= 200; S.stats.eng = clamp(S.stats.eng+3); rw.push('원정비 −200만 · 영어 +3'); }
+    if(k==='game'){ S.stats.trend = clamp(S.stats.trend+3); rw.push('트렌드 +3'); }
+    if(k==='climb'||k==='camp'){ S.stress = clamp(S.stress-10); rw.push('스트레스 추가 −10'); }
+  }
+  addHist(`${H.ic} ${t}`); if(lv===3) setTimeout(confetti,200);
+  sheet({ic:H.ic, title:t, body:`${H.nm} ${['','입문','중급','고수'][lv]} 달성!<table>${rw.map(x=>`<tr><td>보상</td><td>${x}</td></tr>`).join('')}</table>`, btns:[{label:'최고예요', cls:'accent'}]});
+}
+function adoptPet(){
+  const F = funInit(); if(S.money<50) return '입양 비용 50만이 모자라요';
+  S.money -= 50; F.pet = {nm:['보리','콩이','두부','몽이','라떼'][Math.floor(Math.random()*5)], mo:12};
+  addHist(`반려견 ${F.pet.nm} 입양 🐶`); return `🐶 ${F.pet.nm}가 가족이 됐어요!`;
+}
+function funMonth(notes){
+  const F = funInit();
+  let fee = 0;
+  for(const [k,h] of Object.entries(F.h)){
+    fee += HOB[k].fee; h.idle++;
+    if(h.idle===3 && HOB[k].fee>=10) notes.push(`💸 ${HOB[k].nm} 등록만 해 두고 3달째 안 갔어요 (매달 ${HOB[k].fee}만 나가요)`);
+  }
+  if(fee){ S.money -= fee; }
+  const P = F.pet;
+  if(P){ P.mo++; S.money -= 15; S.stress = clamp(S.stress-3); S.hp = clamp(S.hp+1);
+    if(Math.random()<.04){ const v = 80+Math.floor(Math.random()*220); S.money -= v; notes.push(`🏥 ${P.nm} 동물병원비 −${fmtMoney(v)}`); }
+    if(P.mo>=168 && Math.random()<.05){ F.pet = null; S.stress = clamp(S.stress+20); addHist(`${P.nm} 무지개다리를 건넘`);
+      sheet({ic:'🌈', title:`${P.nm}가 무지개다리를 건넜어요`, body:`${Math.floor(P.mo/12)}년 동안 곁에 있어 줘서 고마웠어요.<table><tr><td>스트레스</td><td>+20</td></tr></table>`, btns:[{label:'고마웠어, 안녕'}]}); }
+  }
+  if(S.m===1){ F.days = leaveDays(); }
+  if(S.m===12 && F.days>0 && !S.retired){
+    const day = Math.round(PAY[S.lv]*CO[S.co].payMul/21), n = F.days;
+    if(Math.random()<.5){ notes.push(`🗓️ 안 쓴 연차 ${n}일은 '연차사용촉진'으로 사라졌어요`); }
+    else { S.money += day*n; notes.push(`🗓️ 안 쓴 연차 ${n}일 → 연차수당 +${fmtMoney(day*n)}`); }
+    F.days = 0;
+  }
+  if(S.m===7 && F.vacY!==S.y && !S.retired){ F.vacY = S.y; vacSheet(); }
+}
+function vacSheet(){
+  const F = funInit(), pet = F.pet ? 20 : 0;
+  const opt = (label, cost, days, sr, extra) => ({label:`${label}<small>${fmtMoney(cost+(days>=3?pet:0))} · 연차 ${days}일 · 스트레스 ${sr}${pet&&days>=3?' · 펫호텔 포함':''}</small>`, fn:()=>{
+    if(F.days < days) return `연차가 ${F.days}일밖에 없어요`;
+    if(S.money < cost) return '돈이 모자라요';
+    F.days -= days; S.money -= cost + (days>=3?pet:0); S.stress = clamp(S.stress+sr); S.stamina = clamp(S.stamina+30);
+    if(S.love) S.love.aff = clamp(S.love.aff+(extra||0)); famInit().kids.filter(x=>kidY(x)<18).forEach(x=>x.bond=clamp(x.bond+(extra||0)));
+    addHist(`여름휴가: ${label}`); return `🏖️ 푹 쉬고 왔어요 (스트레스 ${sr})`; }});
+  const fam = (S.love&&S.love.stage==='married') || famInit().kids.length;
+  sheet({ic:'🏖️', title:'여름휴가 시즌', body:`남은 연차 <b>${F.days}일</b>. 어떻게 쉴까요?${fam?'<br><small>가족과 함께 가요. 인원이 많아 비용이 1.8배예요.</small>':''}`,
+    btns:[opt('해외여행', fam?540:300, 5, -45, 10), opt('국내 여행', fam?140:80, 3, -25, 6), opt('호캉스', fam?90:50, 1, -18, 4),
+      {label:'집에서 쉰다<small>돈 0 · 스트레스 −8</small>', fn:()=>{ S.stress = clamp(S.stress-8); return '넷플릭스 정주행'; }},
+      {label:'휴가 반납하고 일한다<small>성과 +15 · 스트레스 +8</small>', cls:'ghost', fn:()=>{ S.prog += 15; S.stress = clamp(S.stress+8); return '팀장님이 좋아해요…'; }}]});
+}
+function hobSheet(k){
+  const F = funInit(), H = HOB[k], h = F.h[k];
+  if(!h) return sheet({ic:H.ic, title:H.nm, body:`${H.d}<table><tr><td>월 회비</td><td>${fmtMoney(H.fee)}</td></tr>${H.start?`<tr><td>장비</td><td>${fmtMoney(H.start)}</td></tr>`:''}${H.play?`<tr><td>한 번 할 때</td><td>${fmtMoney(H.play)}</td></tr>`:''}<tr><td>목표</td><td>${H.ms.join(' → ')}</td></tr></table>${hobCount()>=3?'<p style="color:var(--bad)">취미는 3개까지예요</p>':''}`,
+    btns:[{label:'시작한다', cls:'accent', fn:()=>joinHob(k)},{label:'취소', cls:'ghost'}]});
+  const next = h.lv<3 ? `다음 목표: ${H.ms[h.lv]} (${h.xp}/${LV_XP[h.lv+1]})` : '고수 달성!';
+  sheet({ic:H.ic, title:`${H.nm} · ${['초보','입문','중급','고수'][h.lv]}`, body:`${next}${h.idle>=2?`<br><b style="color:var(--bad)">${h.idle}달째 안 했어요. 회비는 계속 나가요</b>`:''}`,
+    btns:[{label:`즐기러 가기<small>행동 1회${H.play?' · '+fmtMoney(H.play):''}</small>`, cls:'accent', fn:()=>playHob(k)},
+      {label:'그만두기', fn:()=>{ delete F.h[k]; return `${H.nm}을(를) 그만뒀어요`; }},{label:'닫기', cls:'ghost'}]});
+}
+function renderFun(){
+  const F = funInit();
+  const rows = Object.entries(HOB).map(([k,H])=>{ const h = F.h[k];
+    return `<button class="act" data-hob="${k}"><span class="ic">${H.ic}</span><span class="nm">${H.nm}</span><span class="fx">${h?`<b style="color:var(--good)">${['초보','입문','중급','고수'][h.lv]}</b> · ${h.xp}회${h.idle>=3?' · 💸 유령회원':''}`:`월 ${fmtMoney(H.fee)}${H.start?` + 장비 ${fmtMoney(H.start)}`:''}`}</span></button>`; }).join('');
+  return `<div class="card"><h3>🎈 취미·여가 ${hobCount()}/3</h3>
+    <div class="stat"><span>남은 연차</span><b style="width:auto;margin-left:auto">${F.days}일 · 7월 여름휴가</b></div>
+    ${F.pet?`<div class="stat"><span>반려견</span><b style="width:auto;margin-left:auto">🐶 ${F.pet.nm} · ${Math.floor(F.pet.mo/12)}살 · 매달 스트레스 −3</b></div>`
+      :`<button class="btn ghost" id="petBtn" style="margin-top:6px;flex-direction:column;gap:0;line-height:1.35">🐶 반려견 입양하기<small style="display:block;font-size:11px;font-weight:500;color:var(--sub)">입양 50만 · 월 15만 · 매달 스트레스 −3 · 가끔 병원비</small></button>`}
+    <div style="font-size:12px;color:var(--sub);line-height:1.6;margin-top:6px">취미는 행동 1회로 즐겨요. 할수록 실력이 늘어 목표를 달성하면 보상이 있어요. 등록만 하고 안 가도 회비는 나가요.</div>
+    <details style="margin-top:8px;font-size:12px;color:var(--sub);line-height:1.6"><summary>실제 여가는 이렇게 돌아가요</summary>
+    · 연차: 1년 미만은 한 달에 1일(최대 11일), 1년을 80% 이상 출근하면 15일, 3년차부터 2년마다 1일씩 늘어 최대 25일이에요.<br>
+    · 회사가 '연차사용촉진'을 하면 안 쓴 연차는 수당 없이 사라질 수 있어요.<br>
+    · 헬스장·필라테스는 등록만 하고 안 가는 '유령회원'이 많기로 유명해요.<br>
+    · 반려동물과 사는 집이 4가구 중 1가구꼴이에요. 병원비가 생각보다 많이 들어요.</details></div>
+    <div class="grid">${rows}</div>`;
+}
+
 /* ================= 월말 ================= */
 function endMonth(){
   const c = CO[S.co];
@@ -2064,7 +2194,7 @@ function endMonth(){
   S.rep[S.co] = clamp(S.rep[S.co]+1);
   S.m++; if(S.m>12){ S.m=1; S.y++; S.age++; }
   const br = S.lv>=3 ? brandMonth() : null;
-  const lnotes = []; DEFER = []; lifeMonth(lnotes); homeMonth(lnotes); invMonth(lnotes); sideMonth(lnotes); carMonth(lnotes); famMonth(lnotes); retMonth(lnotes, salary); medMonth(lnotes); eduMonth(lnotes); const later = DEFER; DEFER = null;
+  const lnotes = []; DEFER = []; lifeMonth(lnotes); homeMonth(lnotes); invMonth(lnotes); sideMonth(lnotes); carMonth(lnotes); famMonth(lnotes); retMonth(lnotes, salary); medMonth(lnotes); eduMonth(lnotes); funMonth(lnotes); const later = DEFER; DEFER = null;
   sheet({ic:'🗓️', title:`${S.y}년 ${S.m}월 시작`, body:`<table>
     ${br?`<tr><td>담당 브랜드 매출</td><td>${br.total.toFixed(1)}억</td></tr><tr><td>브랜드 성과</td><td>+${br.perf}</td></tr>`:''}
     <tr><td>월급</td><td>+${fmtMoney(salary)}</td></tr>
@@ -2247,6 +2377,8 @@ $('main').addEventListener('click', e=>{
   if(e.target.id==='declareBtn') return declareSide();
   if(e.target.id==='carBtn') return carSheet();
   if(e.target.id==='insBtn') return insSheet();
+  const hb = e.target.closest('[data-hob]'); if(hb) return hobSheet(hb.dataset.hob);
+  if(e.target.closest('#petBtn')) return sheet({ic:'🐶', title:'반려견 입양', body:'유기견 보호소에서 만난 아이를 데려올까요?<br>입양 50만 · 사료·용품 월 15만 · 가끔 병원비가 들어요. 오래 함께해요(약 14~16년).', btns:[{label:'데려온다', cls:'accent', fn:adoptPet},{label:'조금 더 생각해 볼게요', cls:'ghost'}]});
   const ct = e.target.closest('[data-cert]'); if(ct) return eduSheet(ct.dataset.cert);
   if(e.target.closest('#privBtn')){ const R=retInit(); R.privM=PRIV_STEPS[(PRIV_STEPS.indexOf(R.privM)+1)%PRIV_STEPS.length]; render(); return toast(`연금 납입 월 ${R.privM}만`); }
   if(e.target.closest('#famPlay')) return famPlay();
