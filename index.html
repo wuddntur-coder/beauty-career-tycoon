@@ -184,7 +184,7 @@ details.card ul{padding-left:18px;margin:10px 0 0;font-size:13px;line-height:1.6
       <button data-tab="grow"><span class="ni">💗</span>생활</button>
       <button data-tab="move"><span class="ni">🚪</span>이직</button>
       <button data-tab="brand"><span class="ni">🏷️</span>브랜드</button>
-      <button data-tab="me"><span class="ni">🏠</span>집·정보</button>
+      <button data-tab="me"><span class="ni">💰</span>자산</button>
     </nav>
   </section>
 </div>
@@ -422,7 +422,7 @@ function renderMove(){
 function renderMe(){
   let st = ''; for(const [k,n] of Object.entries(STAT)) st += `<div class="stat"><span>${n}</span><div class="track"><div class="fill" style="width:${S.stats[k]}%"></div></div><b>${S.stats[k]}</b></div>`;
   const salary = PAY[S.lv]*CO[S.co].payMul;
-  return renderHome() + `<div class="card"><h3>📊 능력치</h3>${st}</div>
+  return renderHome() + renderInv() + `<div class="card"><h3>📊 능력치</h3>${st}</div>
     <div class="card"><h3>💰 지갑</h3><div class="stat"><span>월급</span><b style="width:auto;margin-left:auto">${fmtMoney(salary)}</b></div>
       <div class="stat"><span>생활비</span><b style="width:auto;margin-left:auto">${fmtMoney(living())}</b></div>
       <div class="stat"><span>근무 기간</span><b style="width:auto;margin-left:auto">${Math.floor(S.total/12)}년 ${S.total%12}개월</b></div></div>
@@ -1056,7 +1056,7 @@ function equity(){
   if(h.kind==='jeonse') return R.dep - R.jl;
   return R.dep||0;
 }
-const netWorth = () => S.money + equity();
+const netWorth = () => S.money + equity() + invValue();
 function income(){ return Math.round(PAY[S.lv]*CO[S.co].payMul) + (S.love&&S.love.stage==='married'?300:0); }
 const annuity = (L, rate) => { const r = rate/12; return Math.round(L*r/(1-Math.pow(1+r,-360))); };
 function homePay(){
@@ -1223,6 +1223,118 @@ function renderHome(){
     • 게임 속 시세 흐름은 랜덤이에요. 실제 투자 조언이 아니에요.</details></div>`;
 }
 
+/* ================= 재테크 ================= */
+const ASSETS = {
+  dep:{nm:'정기예금', ic:'🏦', mu:.0025, sig:0, beta:0, d:'연 3% · 원금 보장'},
+  kospi:{nm:'코스피200 ETF', ic:'🇰🇷', mu:.0045, sig:.045, beta:.01, d:'한국 대형주 묶음 · 중간 위험'},
+  spx:{nm:'미국 S&P500 ETF', ic:'🇺🇸', mu:.0055, sig:.04, beta:.009, d:'미국 대형주 묶음 · 해외 양도세 있음'},
+  beauty:{nm:'K뷰티 대장주', ic:'💄', mu:.005, sig:.08, beta:.013, d:'화장품 수출 뉴스에 출렁 · 업계 지식이 도움'},
+  bio:{nm:'바이오 테마주', ic:'🧬', mu:.008, sig:.14, beta:.03, d:'임상 결과 한 방에 폭등·폭락'},
+  coin:{nm:'비트코인', ic:'🪙', mu:.016, sig:.17, beta:.04, d:'초고위험 · 가끔 반토막'},
+  esop:{nm:'우리사주', ic:'🏢', mu:.003, sig:.06, beta:.015, d:'우리 회사 주식 20% 할인 · 1년 못 팖', minLv:1}
+};
+function invInit(){
+  if(!S.inv){ S.inv = {reg:0, regLeft:12, px:{}, h:{}, lock:0, esopCo:null, hist:0}; }
+  for(const k in ASSETS) if(S.inv.px[k]==null) S.inv.px[k] = 100;
+  return S.inv;
+}
+const gauss = () => { let u=0,v=0; while(!u) u=Math.random(); v=Math.random(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); };
+const holdVal = k => { const I = invInit(), h = I.h[k]; return h ? Math.round(h.u*I.px[k]) : 0; };
+const invValue = () => Object.keys(ASSETS).reduce((t,k)=>t+holdVal(k),0);
+function buyAsset(k, amt){
+  const I = invInit(), A = ASSETS[k];
+  if(amt > S.money) return '현금이 부족해요';
+  if(k==='esop'){ if(I.esopCo && I.esopCo!==S.co && I.h.esop) return '이전 회사 우리사주는 먼저 정리돼요'; I.esopCo=S.co; I.lock=12; }
+  const price = I.px[k] * (k==='esop'?.8:1);
+  S.money -= amt;
+  const h = I.h[k] || (I.h[k] = {u:0, cost:0});
+  h.u += amt/price; h.cost += amt;
+  return `${A.ic} ${A.nm} ${fmtMoney(amt)} 매수`;
+}
+function sellAsset(k, frac){
+  const I = invInit(), h = I.h[k], A = ASSETS[k];
+  if(!h) return;
+  if(k==='esop' && I.lock>0) return `우리사주는 ${I.lock}개월 뒤에 팔 수 있어요`;
+  const val = Math.round(h.u*frac*I.px[k]), cost = Math.round(h.cost*frac), gain = val-cost;
+  let tax = 0;
+  if(k==='spx' && gain>250) tax = Math.round((gain-250)*.22);
+  S.money += val - tax; h.u -= h.u*frac; h.cost -= cost;
+  if(h.u < 1e-6) delete I.h[k];
+  if(Math.abs(gain)>=1000) addHist(`${A.nm} 매도 ${gain>=0?'수익':'손실'} ${fmtMoney(Math.abs(gain))}`);
+  return `${A.ic} ${fmtMoney(val)} 매도 · ${gain>=0?'수익 +':'손실 −'}${fmtMoney(Math.abs(gain))}${tax?` (해외주식 양도세 ${fmtMoney(tax)})`:''}`;
+}
+function tradeSheet(k){
+  const I = invInit(), A = ASSETS[k], h = I.h[k];
+  const ret = h ? (holdVal(k)/h.cost-1)*100 : 0;
+  const amts = [100,500,1000,5000,10000].filter(a=>a<=S.money);
+  const all = Math.max(0, S.money-100);
+  sheet({ic:A.ic, title:A.nm, body:`${A.d}<br>지금 가격 지수 <b>${I.px[k].toFixed(1)}</b>${h?`<br>보유 ${fmtMoney(holdVal(k))} · 수익률 <b style="color:${ret>=0?'var(--good)':'var(--bad)'}">${ret>=0?'+':''}${ret.toFixed(1)}%</b>`:''}
+    ${k==='esop'?`<p class="memo">현실 메모: 우리사주는 회사 직원만 할인된 값에 살 수 있지만, 정해진 기간 동안 팔 수 없어요. 회사가 흔들리면 월급과 주식을 같이 잃어요.</p>`:''}
+    ${k==='spx'?`<p class="memo">현실 메모: 해외주식은 1년 수익 250만 원을 넘는 부분에 22% 양도세가 붙어요.</p>`:''}`,
+    btns:[...amts.map(a=>({label:`${fmtMoney(a)} 사기`, fn:()=>buyAsset(k,a)})),
+      ...(all>0&&!amts.includes(all)?[{label:`현금 거의 다 (${fmtMoney(all)})`, cls:'ghost', fn:()=>buyAsset(k,all)}]:[]),
+      ...(h?[{label:'절반 팔기', cls:'accent', fn:()=>sellAsset(k,.5)},{label:'전부 팔기', cls:'accent', fn:()=>sellAsset(k,1)}]:[]),
+      {label:'닫기', cls:'ghost'}]});
+}
+function invMonth(notes){
+  const I = invInit();
+  if(--I.regLeft<=0){
+    const prev = I.reg; I.reg = [1,1,0,-1,-1][Math.floor(Math.random()*5)]; I.regLeft = 6+Math.floor(Math.random()*19);
+    if(I.reg!==prev) notes.push(I.reg>0?'📈 증시 뉴스: "강세장 진입, 코스피 연일 상승"':I.reg<0?'📉 증시 뉴스: "약세장… 개미들 비명"':'➖ 증시 뉴스: "박스권 횡보"');
+  }
+  const before = invValue();
+  for(const [k,A] of Object.entries(ASSETS)){
+    let r = A.mu + A.sig*gauss() + I.reg*A.beta;
+    if(k==='beauty') r += (S.stats.know-50)/25000;
+    if(k==='esop') r += ((S.rep[S.co]||50)-50)/12000;
+    if(k==='bio' && Math.random()<.04){ const up=Math.random()<.4; r = up?.8:-.5; if(I.h.bio) notes.push(up?'🧬 임상 성공! 바이오주 상한가 행진':'🧬 임상 실패… 바이오주 폭락'); }
+    if(k==='coin' && Math.random()<.025 + (I.px.coin>800?.08:0)){ r = -.5; if(I.h.coin) notes.push('🪙 거래소 해킹 뉴스에 코인 반토막'); }
+    if(k==='coin' && Math.random()<.03){ r = .6; if(I.h.coin) notes.push('🪙 코인 불장! 하루 만에 급등'); }
+    if(k!=='dep') r -= Math.log10(I.px[k]/100)*(k==='coin'||k==='bio'?.006:.012);   // 너무 오르거나 빠지면 제자리로 돌아오려는 힘
+    I.px[k] = Math.max(5, I.px[k]*(1+Math.max(-.9,r)));
+  }
+  if(I.lock>0) I.lock--;
+  const after = invValue(), diff = after-before;
+  if(before>=300){
+    const pct = diff/before*100;
+    if(pct<=-10){ S.stress=clamp(S.stress+8); notes.push(`📉 계좌가 새파래요 (${pct.toFixed(0)}%, ${fmtMoney(diff)}) · 스트레스 +8`); }
+    else if(pct>=10){ S.stress=clamp(S.stress-5); notes.push(`📈 계좌가 빨개요 (+${pct.toFixed(0)}%, +${fmtMoney(diff)}) · 스트레스 −5`); }
+    else if(Math.abs(diff)>=100) notes.push(`💹 투자 평가액 ${diff>=0?'+':''}${fmtMoney(diff)}`);
+  }
+  if(S.m%3===0){ const dv = Math.round((holdVal('kospi')+holdVal('spx'))*.004); if(dv>=10){ S.money+=dv; notes.push(`💵 ETF 분기 배당 +${fmtMoney(dv)}`); } }
+  if(I.esopCo && I.esopCo!==S.co && I.h.esop){ I.lock=0; const m = sellAsset('esop',1); notes.push(`🏢 퇴사해서 우리사주 정리: ${m}`); I.esopCo=null; }
+  // 재테크 이벤트
+  if(Math.random()<.06){
+    const ev = [
+      {ic:'🤑', t:'친구의 코인 자랑', b:'"나 코인으로 차 바꿨어. 너도 지금 들어와!"',
+        btns:[{label:'500만 질러 본다', fn:()=>S.money>=500?buyAsset('coin',500):'돈이 부족해요'},{label:'남의 수익은 내 수익이 아니다', fn:()=>'마음을 다잡았어요'}]},
+      {ic:'📲', t:'주식 리딩방 초대', b:'"월 수익 30% 보장! VIP 리딩방 가입비 300만"',
+        btns:[{label:'가입한다', fn:()=>{ if(S.money<300) return '돈이 부족해요'; S.money-=300; S.stress=clamp(S.stress+10); addHist('리딩방 사기 피해'); return '🚨 사기였어요. 300만 날림 (스트레스 +10)'; }},{label:'보장 수익은 다 사기', fn:()=>'현명해요!'}]},
+      {ic:'🤫', t:'미공개 정보', b:'거래처 사람이 "다음 주 대형 인수합병 발표 나요"라고 귀띔해 줬어요.',
+        btns:[{label:'모른 척한다', fn:()=>{ S.rep[S.co]=clamp(S.rep[S.co]+2); return '깨끗한 선택 (평판 +2)'; }},
+              {label:'몰래 1000만 산다', fn:()=>{ if(S.money<1000) return '돈이 부족해요'; if(Math.random()<.45){ S.money-=1000+2000; S.rep[S.co]=clamp(S.rep[S.co]-25); S.prog=Math.floor(S.prog*.3); addHist('미공개정보 이용으로 적발'); return '🚨 금융당국에 적발! 벌금 2000만, 원금 몰수, 평판 −25'; } S.money+=1200; return '조용히 +1200만… 찜찜해요'; }}]},
+      {ic:'📰', t:'K뷰티 수출 역대 최고', b:'화장품 수출이 사상 최대라는 뉴스가 떴어요.',
+        btns:[{label:'K뷰티 대장주 살펴보기', fn:()=>{ invInit().px.beauty*=1.08; tradeSheet('beauty'); return '뷰티주 +8%'; }},{label:'그냥 넘긴다', fn:()=>{ invInit().px.beauty*=1.08; return '뷰티주 +8%'; }}]}
+    ];
+    const e = ev[Math.floor(Math.random()*ev.length)];
+    sheet({ic:e.ic, title:e.t, body:e.b, btns:e.btns});
+  }
+}
+function renderInv(){
+  const I = invInit(), tot = invValue(), cost = Object.values(I.h).reduce((t,h)=>t+h.cost,0);
+  const ret = cost ? (tot/cost-1)*100 : 0;
+  const mk = I.reg>0?'<span class="chip ok">📈 강세장</span>':I.reg<0?'<span class="chip no">📉 약세장</span>':'<span class="chip">➖ 횡보</span>';
+  const rows = Object.entries(ASSETS).filter(([k,A])=>!A.minLv||S.lv>=A.minLv||I.h[k]).map(([k,A])=>{
+    const h = I.h[k], v = holdVal(k), r = h ? (v/h.cost-1)*100 : 0;
+    return `<button class="act" data-inv="${k}"><span class="ic">${A.ic}</span><span class="nm">${A.nm}</span>
+      <span class="fx">${h?`보유 ${fmtMoney(v)} · <b style="color:${r>=0?'var(--good)':'var(--bad)'}">${r>=0?'+':''}${r.toFixed(1)}%</b>${k==='esop'&&I.lock>0?` · 🔒${I.lock}개월`:''}`:A.d}</span></button>`;
+  }).join('');
+  return `<div class="card"><h3>💹 재테크 ${mk}</h3>
+    <div class="stat"><span>투자 평가액</span><b style="width:auto;margin-left:auto">${fmtMoney(tot)}${cost?` <small style="color:${ret>=0?'var(--good)':'var(--bad)'}">(${ret>=0?'+':''}${ret.toFixed(1)}%)</small>`:''}</b></div>
+    <div style="font-size:12px;color:var(--sub);line-height:1.6">사고팔 때는 행동을 쓰지 않아요. 계좌가 크게 출렁이면 스트레스도 출렁여요.<br>게임 속 가격은 랜덤이고, 실제 투자 조언이 아니에요.</div></div>
+    <div class="grid">${rows}</div>`;
+}
+
 /* ================= 월말 ================= */
 function endMonth(){
   const c = CO[S.co];
@@ -1235,7 +1347,7 @@ function endMonth(){
   S.rep[S.co] = clamp(S.rep[S.co]+1);
   S.m++; if(S.m>12){ S.m=1; S.y++; S.age++; }
   const br = S.lv>=3 ? brandMonth() : null;
-  const lnotes = []; DEFER = []; lifeMonth(lnotes); homeMonth(lnotes); const later = DEFER; DEFER = null;
+  const lnotes = []; DEFER = []; lifeMonth(lnotes); homeMonth(lnotes); invMonth(lnotes); const later = DEFER; DEFER = null;
   sheet({ic:'🗓️', title:`${S.y}년 ${S.m}월 시작`, body:`<table>
     ${br?`<tr><td>담당 브랜드 매출</td><td>${br.total.toFixed(1)}억</td></tr><tr><td>브랜드 성과</td><td>+${br.perf}</td></tr>`:''}
     <tr><td>월급</td><td>+${fmtMoney(salary)}</td></tr>
@@ -1384,6 +1496,7 @@ function ending(kind){
     <tr><td>거쳐 간 회사</td><td>${S.companies.map(c=>CO[c].name).join(', ')}</td></tr>
     <tr><td>모은 돈</td><td>${fmtMoney(S.money)}</td></tr>
     <tr><td>집</td><td>${H().ic} ${H().nm}</td></tr>
+    <tr><td>투자 평가액</td><td>${fmtMoney(invValue())}</td></tr>
     <tr><td>순자산</td><td>${fmtMoney(netWorth())}</td></tr>
     <tr><td>사랑</td><td>${S.love?(S.love.stage==='married'?`${S.love.nm}님과 결혼 ${Math.floor(S.love.mo/12)}년차`:`${S.love.nm}님과 ${STAGE_TXT[S.love.stage]}`):'싱글'}${S.kids?` · 아이 ${S.kids}명`:''}</td></tr>
     <tr><td>건강</td><td>${Math.round(S.hp)}${S.hp<40?' (몸이 많이 상했어요)':''}</td></tr></table>`;
@@ -1408,6 +1521,7 @@ $('main').addEventListener('click', e=>{
   const dt = e.target.closest('[data-date]'); if(dt && !dt.disabled) return doDate(dt.dataset.date);
   if(e.target.id==='findLove') return findLove();
   if(e.target.id==='homeBtn') return homeSheet();
+  const iv = e.target.closest('[data-inv]'); if(iv) return tradeSheet(iv.dataset.inv);
   if(e.target.id==='cheongBtn') return cheongSheet();
   if(e.target.id==='confess') return confess();
   if(e.target.id==='propose') return propose();
@@ -1434,7 +1548,7 @@ $('startBtn').onclick = ()=>{
   addHist('올리브영 뷰티 어드바이저(파트)로 첫 출근');
   enterGame();
   sheet({ic:'🧴', title:'첫 출근!', body:`${n}님, 올리브영 매장 파트타이머로 일을 시작해요.<br><br>
-    • 한 달에 <b>행동 3번</b>을 하고 마감해요<br>• 성과·근속·능력치가 차면 <b>자동 승진</b><br>• 스트레스가 쌓이면 <b>병·실수·번아웃</b>, 연인도 떠나요<br>• <b>생활</b> 탭에서 건강 관리와 연애<br>• <b>집·정보</b> 탭에서 이사·내 집 마련·청약<br>• 힘들면 <b>이직</b> 탭에서 다른 회사로`,
+    • 한 달에 <b>행동 3번</b>을 하고 마감해요<br>• 성과·근속·능력치가 차면 <b>자동 승진</b><br>• 스트레스가 쌓이면 <b>병·실수·번아웃</b>, 연인도 떠나요<br>• <b>생활</b> 탭에서 건강 관리와 연애<br>• <b>자산</b> 탭에서 내 집 마련·청약·주식·코인<br>• 힘들면 <b>이직</b> 탭에서 다른 회사로`,
     btns:[{label:'시작하기', cls:'accent'}]});
 };
 </script>
